@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "urmail-mcp",
   "name": "MCP Server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "icon": "assets/icon.svg",
   "publisher": "urmail-official",
   "description": "Official urMail Model Context Protocol (MCP 2025-03-26) server exposing member mail, calendar, contacts, directory, tasks, notes, and plugin tools with tiered browser confirmations.",
@@ -289,7 +289,7 @@
       {
         "id": "domains",
         "title": "Capability Domains",
-        "title_key": "plugin.urmail_mcp.section.domains",
+        "title_key": "plugin.urmail-mcp.section.domains",
         "fields": [
           "enable_mail",
           "enable_calendar",
@@ -302,7 +302,7 @@
       {
         "id": "security_policy",
         "title": "Authentication & Safety Floor",
-        "title_key": "plugin.urmail_mcp.section.security_policy",
+        "title_key": "plugin.urmail-mcp.section.security_policy",
         "fields": [
           "allow_pat",
           "min_confirm_tier",
@@ -313,7 +313,7 @@
       {
         "id": "limits_retention",
         "title": "Rate Limits & Retention",
-        "title_key": "plugin.urmail_mcp.section.limits_retention",
+        "title_key": "plugin.urmail-mcp.section.limits_retention",
         "fields": [
           "rate_limit_per_min",
           "send_limit_per_hour",
@@ -326,73 +326,95 @@
       "enable_mail": {
         "type": "boolean",
         "title": "Enable Mail Tools",
-        "title_key": "plugin.urmail_mcp.config.enable_mail",
+        "title_key": "plugin.urmail-mcp.config.enable_mail.title",
+        "description": "Allow external MCP clients to search, read, organize, or draft mailbox messages (subject to member toggles and safety tier).",
+        "description_key": "plugin.urmail-mcp.config.enable_mail.description",
         "default": true
       },
       "enable_calendar": {
         "type": "boolean",
         "title": "Enable Calendar Tools",
-        "title_key": "plugin.urmail_mcp.config.enable_calendar",
+        "title_key": "plugin.urmail-mcp.config.enable_calendar.title",
+        "description": "Allow external MCP clients to view and manage calendar events.",
+        "description_key": "plugin.urmail-mcp.config.enable_calendar.description",
         "default": true
       },
       "enable_contacts": {
         "type": "boolean",
         "title": "Enable Contacts & Directory Tools",
-        "title_key": "plugin.urmail_mcp.config.enable_contacts",
+        "title_key": "plugin.urmail-mcp.config.enable_contacts.title",
+        "description": "Allow external MCP clients to search and manage personal contacts and the organization directory.",
+        "description_key": "plugin.urmail-mcp.config.enable_contacts.description",
         "default": true
       },
       "enable_tasks": {
         "type": "boolean",
         "title": "Enable Task Tools",
-        "title_key": "plugin.urmail_mcp.config.enable_tasks",
+        "title_key": "plugin.urmail-mcp.config.enable_tasks.title",
+        "description": "Allow external MCP clients to view, create, and update workspace tasks.",
+        "description_key": "plugin.urmail-mcp.config.enable_tasks.description",
         "default": true
       },
       "enable_notes": {
         "type": "boolean",
         "title": "Enable Notes Tools",
-        "title_key": "plugin.urmail_mcp.config.enable_notes",
+        "title_key": "plugin.urmail-mcp.config.enable_notes.title",
+        "description": "Allow external MCP clients to search, create, and edit workspace notes.",
+        "description_key": "plugin.urmail-mcp.config.enable_notes.description",
         "default": true
       },
       "enable_app_tools": {
         "type": "boolean",
         "title": "Aggregate Plugin Tools (mcp.tool@1)",
-        "title_key": "plugin.urmail_mcp.config.enable_app_tools",
+        "title_key": "plugin.urmail-mcp.config.enable_app_tools.title",
+        "description": "Expose mcp.tool@1 tools declared by other enabled plugins to external MCP clients.",
+        "description_key": "plugin.urmail-mcp.config.enable_app_tools.description",
         "default": true
       },
       "allow_pat": {
         "type": "boolean",
         "title": "Allow Personal Access Tokens (PAT)",
-        "title_key": "plugin.urmail_mcp.config.allow_pat",
+        "title_key": "plugin.urmail-mcp.config.allow_pat.title",
+        "description": "Allow members to authenticate via Personal Access Tokens (urp_...); when disabled, only OAuth 2.1 is accepted.",
+        "description_key": "plugin.urmail-mcp.config.allow_pat.description",
         "default": true
       },
       "min_confirm_tier": {
         "type": "string",
         "title": "Minimum Confirmation Tier",
-        "title_key": "plugin.urmail_mcp.config.min_confirm_tier",
+        "title_key": "plugin.urmail-mcp.config.min_confirm_tier.title",
+        "description": "Enforce a minimum confirmation baseline across all mailboxes; members may tighten their personal tier but cannot relax this floor.",
+        "description_key": "plugin.urmail-mcp.config.min_confirm_tier.description",
         "enum": ["balanced", "strict", "read_only"],
         "x-enum-label-keys": {
-          "balanced": "plugin.urmail_mcp.tier.balanced",
-          "strict": "plugin.urmail_mcp.tier.strict",
-          "read_only": "plugin.urmail_mcp.tier.read_only"
+          "balanced": "plugin.urmail-mcp.config.min_confirm_tier.enum.balanced",
+          "strict": "plugin.urmail-mcp.config.min_confirm_tier.enum.strict",
+          "read_only": "plugin.urmail-mcp.config.min_confirm_tier.enum.read_only"
         },
         "default": "balanced"
       },
       "forbid_direct_send": {
         "type": "boolean",
         "title": "Forbid Direct Sending (Drafts Only)",
-        "title_key": "plugin.urmail_mcp.config.forbid_direct_send",
+        "title_key": "plugin.urmail-mcp.config.forbid_direct_send.title",
+        "description": "Block direct email sending via MCP so external clients can only create drafts for manual review.",
+        "description_key": "plugin.urmail-mcp.config.forbid_direct_send.description",
         "default": false
       },
       "forbid_permanent_delete": {
         "type": "boolean",
         "title": "Forbid Permanent Deletion",
-        "title_key": "plugin.urmail_mcp.config.forbid_permanent_delete",
+        "title_key": "plugin.urmail-mcp.config.forbid_permanent_delete.title",
+        "description": "Block permanent deletion operations via MCP to prevent irreversible data loss.",
+        "description_key": "plugin.urmail-mcp.config.forbid_permanent_delete.description",
         "default": false
       },
       "rate_limit_per_min": {
         "type": "integer",
         "title": "Calls Per Minute (Per Mailbox)",
-        "title_key": "plugin.urmail_mcp.config.rate_limit_per_min",
+        "title_key": "plugin.urmail-mcp.config.rate_limit_per_min.title",
+        "description": "Maximum number of MCP tool, resource, and prompt calls allowed per mailbox per minute (1-1200).",
+        "description_key": "plugin.urmail-mcp.config.rate_limit_per_min.description",
         "minimum": 1,
         "maximum": 1200,
         "default": 120
@@ -400,7 +422,9 @@
       "send_limit_per_hour": {
         "type": "integer",
         "title": "Emails Sent Per Hour (Per Mailbox)",
-        "title_key": "plugin.urmail_mcp.config.send_limit_per_hour",
+        "title_key": "plugin.urmail-mcp.config.send_limit_per_hour.title",
+        "description": "Maximum number of emails a mailbox may send through MCP per hour (1-500).",
+        "description_key": "plugin.urmail-mcp.config.send_limit_per_hour.description",
         "minimum": 1,
         "maximum": 500,
         "default": 30
@@ -408,7 +432,9 @@
       "confirm_ttl_minutes": {
         "type": "integer",
         "title": "Confirmation Expiration (Minutes)",
-        "title_key": "plugin.urmail_mcp.config.confirm_ttl_minutes",
+        "title_key": "plugin.urmail-mcp.config.confirm_ttl_minutes.title",
+        "description": "Minutes before a pending high-risk confirmation request automatically expires (1-60).",
+        "description_key": "plugin.urmail-mcp.config.confirm_ttl_minutes.description",
         "minimum": 1,
         "maximum": 60,
         "default": 10
@@ -416,7 +442,9 @@
       "history_max_per_mailbox": {
         "type": "integer",
         "title": "Max History Entries Per Mailbox",
-        "title_key": "plugin.urmail_mcp.config.history_max_per_mailbox",
+        "title_key": "plugin.urmail-mcp.config.history_max_per_mailbox.title",
+        "description": "Maximum number of recent metadata-only call history entries retained per mailbox (10-2000).",
+        "description_key": "plugin.urmail-mcp.config.history_max_per_mailbox.description",
         "minimum": 10,
         "maximum": 2000,
         "default": 200

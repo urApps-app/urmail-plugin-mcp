@@ -1,6 +1,6 @@
 # urmail-mcp
 
-Official urMail Model Context Protocol (MCP) Server plugin (**1.0.0**) for [urMail](https://github.com/urApps-app/urmail).
+Official urMail Model Context Protocol (MCP) Server plugin (**1.0.1**) for [urMail](https://github.com/urApps-app/urmail).
 
 ## Overview
 

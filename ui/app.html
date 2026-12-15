@@ -1017,6 +1017,11 @@
           "plugin.urmail_mcp.ui.title": "MCP Server",
           "plugin.urmail_mcp.ui.subtitle": "Connect external AI clients safely to your mailbox and workspace.",
           "plugin.urmail_mcp.ui.refresh": "Refresh",
+          "plugin.urmail_mcp.ui.aria_sections": "MCP Workspace Sections",
+          "plugin.urmail_mcp.ui.aria_pending_count": "Pending confirmations",
+          "plugin.urmail_mcp.ui.aria_snippets": "Client Snippets",
+          "plugin.urmail_mcp.ui.aria_history_tester": "History and Tester",
+          "plugin.urmail_mcp.ui.aria_filter_status": "Filter by status",
           "plugin.urmail_mcp.ui.tab_connect": "Connect",
           "plugin.urmail_mcp.ui.tab_confirmations": "Confirmations",
           "plugin.urmail_mcp.ui.tab_policy": "Policy",
@@ -1043,6 +1048,8 @@
           "plugin.urmail_mcp.ui.snippet_note_cursor": "Save to ~/.cursor/mcp.json or .cursor/mcp.json in your workspace. Cursor discovers OAuth 2.1 automatically.",
           "plugin.urmail_mcp.ui.snippet_note_vscode": "Save to .vscode/mcp.json (VS Code) or Windsurf MCP settings.",
           "plugin.urmail_mcp.ui.snippet_note_bridge": "Run `urmail-mcp-bridge login --url <site>` once for OAuth 2.1 PKCE, or pass URMAIL_MCP_TOKEN with a PAT.",
+          "plugin.urmail_mcp.ui.snippet_bridge_step1": "# 1) OAuth 2.1 PKCE login (recommended)",
+          "plugin.urmail_mcp.ui.snippet_bridge_step2": "# 2) Stdio MCP client config",
           "plugin.urmail_mcp.ui.domain_mail": "Mail",
           "plugin.urmail_mcp.ui.domain_calendar": "Calendar",
           "plugin.urmail_mcp.ui.domain_contacts": "Contacts & Directory",
@@ -1057,6 +1064,35 @@
           "plugin.urmail_mcp.ui.tier_strict_desc": "Require browser confirmation for all sends, all deletes, attendee event edits, and destructive app tools.",
           "plugin.urmail_mcp.ui.tier_read_only": "Read-Only",
           "plugin.urmail_mcp.ui.tier_read_only_desc": "Block all write, send, and delete tools. External clients can only read and search.",
+          "plugin.urmail_mcp.ui.risk_read": "Read",
+          "plugin.urmail_mcp.ui.risk_write": "Write",
+          "plugin.urmail_mcp.ui.risk_destructive": "High Risk",
+          "plugin.urmail_mcp.ui.status_ok": "OK",
+          "plugin.urmail_mcp.ui.status_error": "Error",
+          "plugin.urmail_mcp.ui.status_confirmation_required": "Confirmation Required",
+          "plugin.urmail_mcp.ui.status_denied": "Denied",
+          "plugin.urmail_mcp.ui.status_rate_limited": "Rate Limited",
+          "plugin.urmail_mcp.ui.status_pending": "Pending",
+          "plugin.urmail_mcp.ui.status_approved": "Approved",
+          "plugin.urmail_mcp.ui.status_executed": "Executed",
+          "plugin.urmail_mcp.ui.status_expired": "Expired",
+          "plugin.urmail_mcp.ui.kind_tool": "Tool",
+          "plugin.urmail_mcp.ui.kind_resource": "Resource",
+          "plugin.urmail_mcp.ui.kind_prompt": "Prompt",
+          "plugin.urmail_mcp.ui.auth_oauth": "OAuth 2.1",
+          "plugin.urmail_mcp.ui.auth_pat": "PAT",
+          "plugin.urmail_mcp.ui.auth_tester": "Tester",
+          "plugin.urmail_mcp.ui.source_mcp": "MCP Client",
+          "plugin.urmail_mcp.ui.source_tester": "Tester",
+          "plugin.urmail_mcp.ui.unknown": "Unknown",
+          "plugin.urmail_mcp.ui.unknown_error": "Unknown error",
+          "plugin.urmail_mcp.ui.bridge_unavailable": "Plugin UI bridge unavailable.",
+          "plugin.urmail_mcp.ui.err_confirmation_not_found": "Confirmation request not found.",
+          "plugin.urmail_mcp.ui.err_confirmation_expired": "This confirmation request has expired.",
+          "plugin.urmail_mcp.ui.err_confirmation_conflict": "Confirmation was already decided or updated. Please refresh.",
+          "plugin.urmail_mcp.ui.err_mailbox_auth_denied": "Mailbox session required.",
+          "plugin.urmail_mcp.ui.err_unavailable": "MCP service temporarily unavailable. Please try again.",
+          "plugin.urmail_mcp.ui.err_invalid_params": "Invalid request parameters.",
           "plugin.urmail_mcp.ui.conf_heading": "Pending High-Risk Confirmations",
           "plugin.urmail_mcp.ui.conf_desc": "High-risk operations requested by external MCP clients wait here for explicit browser approval. Auto-refreshes every 10 seconds.",
           "plugin.urmail_mcp.ui.conf_empty": "No confirmation requests right now.",
@@ -1144,6 +1180,11 @@
           "plugin.urmail_mcp.ui.title": "MCP 服务",
           "plugin.urmail_mcp.ui.subtitle": "将外部 AI 客户端安全连接到您的邮箱与团队工作台。",
           "plugin.urmail_mcp.ui.refresh": "刷新",
+          "plugin.urmail_mcp.ui.aria_sections": "MCP 工作台分区",
+          "plugin.urmail_mcp.ui.aria_pending_count": "待确认请求数",
+          "plugin.urmail_mcp.ui.aria_snippets": "客户端配置片段",
+          "plugin.urmail_mcp.ui.aria_history_tester": "调用历史与调试台",
+          "plugin.urmail_mcp.ui.aria_filter_status": "按状态筛选",
           "plugin.urmail_mcp.ui.tab_connect": "连接向导",
           "plugin.urmail_mcp.ui.tab_confirmations": "待确认队列",
           "plugin.urmail_mcp.ui.tab_policy": "安全策略",
@@ -1170,6 +1211,8 @@
           "plugin.urmail_mcp.ui.snippet_note_cursor": "保存到 ~/.cursor/mcp.json 或项目 .cursor/mcp.json，Cursor 会自动完成 OAuth 2.1 发现。",
           "plugin.urmail_mcp.ui.snippet_note_vscode": "保存到 .vscode/mcp.json（VS Code）或 Windsurf MCP 配置。",
           "plugin.urmail_mcp.ui.snippet_note_bridge": "先运行 `urmail-mcp-bridge login --url <站点>` 完成 OAuth 2.1 PKCE 登录，或配置 URMAIL_MCP_TOKEN 使用 PAT。",
+          "plugin.urmail_mcp.ui.snippet_bridge_step1": "# 1) OAuth 2.1 PKCE 登录（推荐）",
+          "plugin.urmail_mcp.ui.snippet_bridge_step2": "# 2) Stdio MCP 客户端配置",
           "plugin.urmail_mcp.ui.domain_mail": "邮件",
           "plugin.urmail_mcp.ui.domain_calendar": "日历",
           "plugin.urmail_mcp.ui.domain_contacts": "通讯录与组织目录",
@@ -1184,6 +1227,35 @@
           "plugin.urmail_mcp.ui.tier_strict_desc": "所有发信、所有删除、含参会人日程修改和破坏性插件工具均须浏览器确认。",
           "plugin.urmail_mcp.ui.tier_read_only": "仅只读",
           "plugin.urmail_mcp.ui.tier_read_only_desc": "禁用全部写、发、删工具，外部客户端仅可执行读取与搜索。",
+          "plugin.urmail_mcp.ui.risk_read": "只读",
+          "plugin.urmail_mcp.ui.risk_write": "写入",
+          "plugin.urmail_mcp.ui.risk_destructive": "高危",
+          "plugin.urmail_mcp.ui.status_ok": "成功",
+          "plugin.urmail_mcp.ui.status_error": "失败",
+          "plugin.urmail_mcp.ui.status_confirmation_required": "需确认",
+          "plugin.urmail_mcp.ui.status_denied": "已拒绝",
+          "plugin.urmail_mcp.ui.status_rate_limited": "已限流",
+          "plugin.urmail_mcp.ui.status_pending": "待确认",
+          "plugin.urmail_mcp.ui.status_approved": "已批准",
+          "plugin.urmail_mcp.ui.status_executed": "已执行",
+          "plugin.urmail_mcp.ui.status_expired": "已过期",
+          "plugin.urmail_mcp.ui.kind_tool": "工具",
+          "plugin.urmail_mcp.ui.kind_resource": "资源",
+          "plugin.urmail_mcp.ui.kind_prompt": "提示词",
+          "plugin.urmail_mcp.ui.auth_oauth": "OAuth 2.1",
+          "plugin.urmail_mcp.ui.auth_pat": "PAT",
+          "plugin.urmail_mcp.ui.auth_tester": "调试台",
+          "plugin.urmail_mcp.ui.source_mcp": "MCP 客户端",
+          "plugin.urmail_mcp.ui.source_tester": "调试台",
+          "plugin.urmail_mcp.ui.unknown": "未知",
+          "plugin.urmail_mcp.ui.unknown_error": "未知错误",
+          "plugin.urmail_mcp.ui.bridge_unavailable": "插件通信桥接不可用。",
+          "plugin.urmail_mcp.ui.err_confirmation_not_found": "未找到该确认请求。",
+          "plugin.urmail_mcp.ui.err_confirmation_expired": "该确认请求已过期。",
+          "plugin.urmail_mcp.ui.err_confirmation_conflict": "该确认请求已被处理或状态已变更，请刷新后重试。",
+          "plugin.urmail_mcp.ui.err_mailbox_auth_denied": "需要有效的邮箱登录会话。",
+          "plugin.urmail_mcp.ui.err_unavailable": "MCP 服务暂不可用，请稍后重试。",
+          "plugin.urmail_mcp.ui.err_invalid_params": "请求参数无效。",
           "plugin.urmail_mcp.ui.conf_heading": "待确认高危操作",
           "plugin.urmail_mcp.ui.conf_desc": "外部 MCP 客户端发起的高危操作将在此等待您的浏览器显式批准。每 10 秒自动刷新。",
           "plugin.urmail_mcp.ui.conf_empty": "当前没有待确认的高危操作。",
@@ -1314,9 +1386,26 @@
 
       function apiRpc(method, path, body) {
         if (!bridge) {
-          return Promise.reject(new Error("Plugin UI bridge unavailable"));
+          return Promise.reject(new Error(t("plugin.urmail_mcp.ui.bridge_unavailable")));
         }
         return bridge.rpc(method, path, body);
+      }
+
+      function formatErrorMessage(err) {
+        const code = err && typeof err === "object" && err.code ? String(err.code).toUpperCase() : "";
+        const map = {
+          CONFIRMATION_NOT_FOUND: "plugin.urmail_mcp.ui.err_confirmation_not_found",
+          CONFIRMATION_EXPIRED: "plugin.urmail_mcp.ui.err_confirmation_expired",
+          CONFIRMATION_CONFLICT: "plugin.urmail_mcp.ui.err_confirmation_conflict",
+          MAILBOX_AUTHORIZATION_DENIED: "plugin.urmail_mcp.ui.err_mailbox_auth_denied",
+          UNAVAILABLE: "plugin.urmail_mcp.ui.err_unavailable",
+          INVALID_PARAMS: "plugin.urmail_mcp.ui.err_invalid_params"
+        };
+        if (code && map[code]) {
+          return t(map[code]);
+        }
+        if (err && err.message) return String(err.message);
+        return err ? String(err) : t("plugin.urmail_mcp.ui.unknown_error");
       }
 
       function notifyResize() {
@@ -1400,6 +1489,58 @@
         return t("plugin.urmail_mcp.ui.tier_" + tier, tier || "balanced");
       }
 
+      function riskLabel(risk) {
+        const r = String(risk || "").toLowerCase();
+        if (r === "destructive" || r === "critical" || r === "high" || r === "high-risk") {
+          return t("plugin.urmail_mcp.ui.risk_destructive");
+        }
+        if (r === "write" || r === "medium") {
+          return t("plugin.urmail_mcp.ui.risk_write");
+        }
+        if (r === "read" || r === "low") {
+          return t("plugin.urmail_mcp.ui.risk_read");
+        }
+        return risk ? String(risk) : "—";
+      }
+
+      function statusLabel(st) {
+        const s = String(st || "").toLowerCase();
+        if (s === "ok") return t("plugin.urmail_mcp.ui.status_ok");
+        if (s === "error" || s === "failed") return t("plugin.urmail_mcp.ui.status_error");
+        if (s === "confirmation_required") return t("plugin.urmail_mcp.ui.status_confirmation_required");
+        if (s === "denied") return t("plugin.urmail_mcp.ui.status_denied");
+        if (s === "rate_limited") return t("plugin.urmail_mcp.ui.status_rate_limited");
+        if (s === "pending") return t("plugin.urmail_mcp.ui.status_pending");
+        if (s === "approved") return t("plugin.urmail_mcp.ui.status_approved");
+        if (s === "executed") return t("plugin.urmail_mcp.ui.status_executed");
+        if (s === "expired") return t("plugin.urmail_mcp.ui.status_expired");
+        return st ? String(st) : "—";
+      }
+
+      function kindLabel(kind) {
+        const k = String(kind || "tool").toLowerCase();
+        if (k === "tool") return t("plugin.urmail_mcp.ui.kind_tool");
+        if (k === "resource") return t("plugin.urmail_mcp.ui.kind_resource");
+        if (k === "prompt") return t("plugin.urmail_mcp.ui.kind_prompt");
+        return String(kind);
+      }
+
+      function authLabel(authType) {
+        const a = String(authType || "").toLowerCase();
+        if (a === "oauth") return t("plugin.urmail_mcp.ui.auth_oauth");
+        if (a === "pat") return t("plugin.urmail_mcp.ui.auth_pat");
+        if (a === "tester") return t("plugin.urmail_mcp.ui.auth_tester");
+        if (!a || a === "unknown") return t("plugin.urmail_mcp.ui.unknown");
+        return String(authType);
+      }
+
+      function sourceLabel(src) {
+        const s = String(src || "mcp").toLowerCase();
+        if (s === "mcp") return t("plugin.urmail_mcp.ui.source_mcp");
+        if (s === "tester") return t("plugin.urmail_mcp.ui.source_tester");
+        return String(src);
+      }
+
       function riskPillClass(risk) {
         const r = String(risk || "").toLowerCase();
         if (r === "destructive" || r === "critical" || r === "high") return "pill danger";
@@ -1480,8 +1621,23 @@
 
         const statusSelect = document.getElementById("hist-filter-status");
         if (statusSelect && statusSelect.options.length > 0) {
-          statusSelect.options[0].textContent = t("plugin.urmail_mcp.ui.hist_all_statuses");
+          statusSelect.setAttribute("aria-label", t("plugin.urmail_mcp.ui.aria_filter_status"));
+          Array.prototype.forEach.call(statusSelect.options, function (opt) {
+            if (!opt.value) {
+              opt.textContent = t("plugin.urmail_mcp.ui.hist_all_statuses");
+            } else {
+              opt.textContent = statusLabel(opt.value);
+            }
+          });
         }
+        const mainNav = document.querySelector("nav.main-tabs");
+        if (mainNav) mainNav.setAttribute("aria-label", t("plugin.urmail_mcp.ui.aria_sections"));
+        const pendingBadge = document.getElementById("pending-badge");
+        if (pendingBadge) pendingBadge.setAttribute("aria-label", t("plugin.urmail_mcp.ui.aria_pending_count"));
+        const snippetTabs = document.getElementById("snippet-tabs");
+        if (snippetTabs) snippetTabs.setAttribute("aria-label", t("plugin.urmail_mcp.ui.aria_snippets"));
+        const segEl = document.querySelector(".segmented");
+        if (segEl) segEl.setAttribute("aria-label", t("plugin.urmail_mcp.ui.aria_history_tester"));
         const toolInput = document.getElementById("hist-filter-tool");
         if (toolInput) {
           toolInput.placeholder = t("plugin.urmail_mcp.ui.hist_tool_placeholder");
@@ -1649,7 +1805,7 @@
             }
           }
         };
-        const loginCmd = "# 1) OAuth 2.1 PKCE login (recommended)\nurmail-mcp-bridge login --url " + siteBase + "\n\n# 2) Stdio MCP client config\n" + JSON.stringify(bridgeObj, null, 2);
+        const loginCmd = t("plugin.urmail_mcp.ui.snippet_bridge_step1") + "\nurmail-mcp-bridge login --url " + siteBase + "\n\n" + t("plugin.urmail_mcp.ui.snippet_bridge_step2") + "\n" + JSON.stringify(bridgeObj, null, 2);
         return {
           filename: "urmail-mcp-bridge (stdio)",
           code: loginCmd,
@@ -1806,19 +1962,19 @@
           left.className = "row";
           const toolEl = document.createElement("strong");
           toolEl.className = "mono";
-          toolEl.textContent = item.tool_name || "unknown";
+          toolEl.textContent = item.tool_name || t("plugin.urmail_mcp.ui.unknown");
 
           const riskEl = document.createElement("span");
           riskEl.className = riskPillClass(item.risk);
-          riskEl.textContent = item.risk || "high";
+          riskEl.textContent = riskLabel(item.risk || "high");
 
           const authEl = document.createElement("span");
           authEl.className = "pill info";
-          authEl.textContent = item.auth_type || "unknown";
+          authEl.textContent = authLabel(item.auth_type || "unknown");
 
           const statusEl = document.createElement("span");
           statusEl.className = statusPillClass(item.status);
-          statusEl.textContent = item.status || "pending";
+          statusEl.textContent = statusLabel(item.status || "pending");
 
           left.append(toolEl, riskEl, authEl, statusEl);
 
@@ -1914,10 +2070,10 @@
         toolBadge.textContent = item.tool_name || "";
         const riskBadge = document.createElement("span");
         riskBadge.className = riskPillClass(item.risk);
-        riskBadge.textContent = item.risk || "high";
+        riskBadge.textContent = riskLabel(item.risk || "high");
         const authBadge = document.createElement("span");
         authBadge.className = "pill info";
-        authBadge.textContent = item.auth_type || "";
+        authBadge.textContent = authLabel(item.auth_type || "unknown");
         metaRow.append(toolBadge, riskBadge, authBadge);
 
         const summaryPre = document.createElement("pre");
@@ -1944,7 +2100,7 @@
               await loadConfirmations();
             } catch (err) {
               closeModal();
-              setStatusLine("conf-status", err && err.message ? err.message : String(err), "error");
+              setStatusLine("conf-status", formatErrorMessage(err), "error");
               await loadConfirmations().catch(function () {});
             }
           }
@@ -1963,7 +2119,7 @@
           await loadConfirmations();
         } catch (err) {
           btn.disabled = false;
-          setStatusLine("conf-status", err && err.message ? err.message : String(err), "error");
+          setStatusLine("conf-status", formatErrorMessage(err), "error");
           await loadConfirmations().catch(function () {});
         }
       }
@@ -2168,7 +2324,7 @@
           void loadConnectInfo().catch(function () {});
           state.catalogLoaded = false;
         } catch (err) {
-          setStatusLine("pol-status", err && err.message ? err.message : String(err), "error");
+          setStatusLine("pol-status", formatErrorMessage(err), "error");
         } finally {
           saveBtn.disabled = false;
         }
@@ -2202,18 +2358,18 @@
             tdTool.textContent = row.tool_name || "—";
 
             const tdKind = document.createElement("td");
-            tdKind.textContent = row.kind || "tool";
+            tdKind.textContent = kindLabel(row.kind || "tool");
 
             const tdRisk = document.createElement("td");
             const riskPill = document.createElement("span");
             riskPill.className = riskPillClass(row.risk);
-            riskPill.textContent = row.risk || "—";
+            riskPill.textContent = riskLabel(row.risk);
             tdRisk.appendChild(riskPill);
 
             const tdStatus = document.createElement("td");
             const stPill = document.createElement("span");
             stPill.className = statusPillClass(row.status);
-            stPill.textContent = row.status || "—";
+            stPill.textContent = statusLabel(row.status);
             tdStatus.appendChild(stPill);
 
             const tdLat = document.createElement("td");
@@ -2221,12 +2377,12 @@
             tdLat.textContent = (typeof row.latency_ms === "number") ? (row.latency_ms + " ms") : "—";
 
             const tdAuth = document.createElement("td");
-            tdAuth.textContent = row.auth_type || "—";
+            tdAuth.textContent = row.auth_type ? authLabel(row.auth_type) : "—";
 
             const tdSrc = document.createElement("td");
             const srcPill = document.createElement("span");
             srcPill.className = row.source === "tester" ? "pill info" : "pill";
-            srcPill.textContent = row.source || "mcp";
+            srcPill.textContent = sourceLabel(row.source || "mcp");
             tdSrc.appendChild(srcPill);
 
             const tdErr = document.createElement("td");
@@ -2260,7 +2416,7 @@
           state.historyTotal = (res && typeof res.total === "number") ? res.total : state.historyItems.length;
           renderHistory();
         } catch (err) {
-          setStatusLine("hist-status", err && err.message ? err.message : String(err), "error");
+          setStatusLine("hist-status", formatErrorMessage(err), "error");
         }
       }
 
@@ -2281,7 +2437,7 @@
               await loadHistory();
             } catch (err) {
               closeModal();
-              setStatusLine("hist-status", err && err.message ? err.message : String(err), "error");
+              setStatusLine("hist-status", formatErrorMessage(err), "error");
             }
           }
         });
@@ -2411,7 +2567,7 @@
           if (item.risk) {
             const rPill = document.createElement("span");
             rPill.className = riskPillClass(item.risk);
-            rPill.textContent = item.risk;
+            rPill.textContent = riskLabel(item.risk);
             badgeRow.appendChild(rPill);
           }
         } else if (kind === "resource" && item.mime_type) {
@@ -2472,7 +2628,7 @@
           state.catalogLoaded = true;
           populateTesterItems();
         } catch (err) {
-          setStatusLine("tester-status", err && err.message ? err.message : String(err), "error");
+          setStatusLine("tester-status", formatErrorMessage(err), "error");
         }
       }
 
@@ -2491,10 +2647,10 @@
         wrap.hidden = false;
         const ok = Boolean(res && res.ok);
         pill.className = ok ? "pill ok" : "pill danger";
-        pill.textContent = ok ? "OK" : "Error";
+        pill.textContent = ok ? t("plugin.urmail_mcp.ui.status_ok") : t("plugin.urmail_mcp.ui.status_error");
         lat.textContent = (res && typeof res.latency_ms === "number") ? (res.latency_ms + " ms") : "";
 
-        const displayObj = ok ? (res.result !== undefined ? res.result : res) : { error: res ? res.error : "Unknown error", requires_confirmation: Boolean(res && res.requires_confirmation) };
+        const displayObj = ok ? (res.result !== undefined ? res.result : res) : { error: res ? res.error : t("plugin.urmail_mcp.ui.unknown_error"), requires_confirmation: Boolean(res && res.requires_confirmation) };
         const formatted = JSON.stringify(displayObj, null, 2);
         state.lastTesterResultText = formatted;
         pre.textContent = formatted;
@@ -2517,7 +2673,7 @@
           setStatusLine("tester-status", "", "");
           void loadHistory().catch(function () {});
         } catch (err) {
-          setStatusLine("tester-status", err && err.message ? err.message : String(err), "error");
+          setStatusLine("tester-status", formatErrorMessage(err), "error");
         } finally {
           runBtn.disabled = false;
         }
@@ -2531,7 +2687,7 @@
         nameBadge.textContent = payload.name || payload.uri || "";
         const riskBadge = document.createElement("span");
         riskBadge.className = "pill danger";
-        riskBadge.textContent = "high-risk";
+        riskBadge.textContent = t("plugin.urmail_mcp.ui.risk_destructive");
         metaRow.append(nameBadge, riskBadge);
 
         const argsPre = document.createElement("pre");
@@ -2636,7 +2792,7 @@
         document.getElementById("btn-conf-refresh").addEventListener("click", function () {
           setStatusLine("conf-status", "", "");
           void loadConfirmations().catch(function (err) {
-            setStatusLine("conf-status", err && err.message ? err.message : String(err), "error");
+            setStatusLine("conf-status", formatErrorMessage(err), "error");
           });
         });
 
@@ -2767,7 +2923,7 @@
         const results = await Promise.allSettled(tasks);
         const rejected = results.find(function (r) { return r.status === "rejected"; });
         if (rejected && rejected.reason) {
-          setStatusLine("global-status", rejected.reason.message || String(rejected.reason), "error");
+          setStatusLine("global-status", formatErrorMessage(rejected.reason), "error");
         }
         notifyResize();
       }

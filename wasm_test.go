@@ -419,12 +419,26 @@ func TestI18nCatalogsMatch(t *testing.T) {
 		}
 	}
 
+	// Verify required plugin metadata keys consumed by core console & workspace UI.
+	for _, metaKey := range []string{
+		"plugin.urmail-mcp.name",
+		"plugin.urmail-mcp.description",
+		"plugin.urmail-mcp.readme",
+	} {
+		if _, ok := enMap[metaKey]; !ok {
+			t.Errorf("required metadata key %q missing from i18n/en.json", metaKey)
+		}
+		if _, ok := zhMap[metaKey]; !ok {
+			t.Errorf("required metadata key %q missing from i18n/zh-CN.json", metaKey)
+		}
+	}
+
 	// Verify every i18n key referenced by manifest.json exists in both catalogs.
 	manifestRaw, err := os.ReadFile("manifest.json")
 	if err != nil {
 		t.Fatalf("read manifest.json: %v", err)
 	}
-	keyRE := regexp.MustCompile(`"plugin\.urmail_mcp\.[a-zA-Z0-9_.-]+"`)
+	keyRE := regexp.MustCompile(`"plugin\.urmail[-_]mcp\.[a-zA-Z0-9_.-]+"`)
 	for _, match := range keyRE.FindAllString(string(manifestRaw), -1) {
 		key := strings.Trim(match, `"`)
 		if _, ok := enMap[key]; !ok {
@@ -432,6 +446,56 @@ func TestI18nCatalogsMatch(t *testing.T) {
 		}
 		if _, ok := zhMap[key]; !ok {
 			t.Errorf("manifest key %q missing from i18n/zh-CN.json", key)
+		}
+	}
+
+	// Verify every config_schema property has console JsonSchemaForm i18n keys.
+	var cfgDoc struct {
+		ConfigSchema struct {
+			Properties map[string]struct {
+				Enum []string `json:"enum"`
+			} `json:"properties"`
+		} `json:"config_schema"`
+	}
+	if err := json.Unmarshal(manifestRaw, &cfgDoc); err != nil {
+		t.Fatalf("unmarshal manifest config_schema: %v", err)
+	}
+	for field, prop := range cfgDoc.ConfigSchema.Properties {
+		for _, suffix := range []string{".title", ".description"} {
+			k := "plugin.urmail-mcp.config." + field + suffix
+			if _, ok := enMap[k]; !ok {
+				t.Errorf("config field key %q missing from i18n/en.json", k)
+			}
+			if _, ok := zhMap[k]; !ok {
+				t.Errorf("config field key %q missing from i18n/zh-CN.json", k)
+			}
+		}
+		for _, opt := range prop.Enum {
+			k := "plugin.urmail-mcp.config." + field + ".enum." + opt
+			if _, ok := enMap[k]; !ok {
+				t.Errorf("config enum key %q missing from i18n/en.json", k)
+			}
+			if _, ok := zhMap[k]; !ok {
+				t.Errorf("config enum key %q missing from i18n/zh-CN.json", k)
+			}
+		}
+	}
+
+	// Verify every static i18n key referenced by ui/app.html exists in both catalogs.
+	uiRaw, err := os.ReadFile(filepath.Join("ui", "app.html"))
+	if err != nil {
+		t.Fatalf("read ui/app.html: %v", err)
+	}
+	for _, match := range keyRE.FindAllString(string(uiRaw), -1) {
+		key := strings.Trim(match, `"`)
+		if strings.HasSuffix(key, "_") || strings.HasSuffix(key, ".") {
+			continue // dynamic prefix such as "plugin.urmail_mcp.ui.domain_" + key
+		}
+		if _, ok := enMap[key]; !ok {
+			t.Errorf("ui/app.html key %q missing from i18n/en.json", key)
+		}
+		if _, ok := zhMap[key]; !ok {
+			t.Errorf("ui/app.html key %q missing from i18n/zh-CN.json", key)
 		}
 	}
 }
