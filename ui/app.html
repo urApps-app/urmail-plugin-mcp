@@ -1,0 +1,2820 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="plugin.urmail_mcp.ui.title">MCP Server</title>
+  <link rel="stylesheet" href="/_plugin-sdk/ui-base.css" />
+  <style>
+    html:not(.urmail-ui-ready) body { opacity: 0; }
+    body { transition: opacity 120ms ease-out; }
+  </style>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --um-ext-ok-bg: #ecfdf5;
+      --um-ext-ok-fg: #166534;
+      --um-ext-ok-border: #bbf7d0;
+      --um-ext-warn-bg: #fffbeb;
+      --um-ext-warn-fg: #92400e;
+      --um-ext-warn-border: #fde68a;
+      --um-ext-info-bg: #eff6ff;
+      --um-ext-info-fg: #1e40af;
+      --um-ext-info-border: #bfdbfe;
+      --um-ext-danger-bg: #fef2f2;
+      --um-ext-danger-fg: #b91c1c;
+      --um-ext-danger-border: #fecaca;
+      --um-ext-code-bg: var(--um-surface-muted);
+      --um-ext-backdrop: rgba(15, 23, 42, 0.48);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]):not(.light) {
+        --um-ext-ok-bg: rgba(22, 101, 52, 0.24);
+        --um-ext-ok-fg: #86efac;
+        --um-ext-ok-border: rgba(134, 239, 172, 0.28);
+        --um-ext-warn-bg: rgba(146, 64, 14, 0.26);
+        --um-ext-warn-fg: #fcd34d;
+        --um-ext-warn-border: rgba(252, 211, 77, 0.28);
+        --um-ext-info-bg: rgba(30, 64, 175, 0.26);
+        --um-ext-info-fg: #93c5fd;
+        --um-ext-info-border: rgba(147, 197, 253, 0.28);
+        --um-ext-danger-bg: rgba(153, 27, 27, 0.28);
+        --um-ext-danger-fg: #fca5a5;
+        --um-ext-danger-border: rgba(252, 165, 165, 0.3);
+        --um-ext-backdrop: rgba(2, 6, 23, 0.72);
+      }
+    }
+
+    :root[data-theme="dark"],
+    :root.dark {
+      --um-ext-ok-bg: rgba(22, 101, 52, 0.24);
+      --um-ext-ok-fg: #86efac;
+      --um-ext-ok-border: rgba(134, 239, 172, 0.28);
+      --um-ext-warn-bg: rgba(146, 64, 14, 0.26);
+      --um-ext-warn-fg: #fcd34d;
+      --um-ext-warn-border: rgba(252, 211, 77, 0.28);
+      --um-ext-info-bg: rgba(30, 64, 175, 0.26);
+      --um-ext-info-fg: #93c5fd;
+      --um-ext-info-border: rgba(147, 197, 253, 0.28);
+      --um-ext-danger-bg: rgba(153, 27, 27, 0.28);
+      --um-ext-danger-fg: #fca5a5;
+      --um-ext-danger-border: rgba(252, 165, 165, 0.3);
+      --um-ext-backdrop: rgba(2, 6, 23, 0.72);
+    }
+
+    body {
+      padding: 20px 24px 32px;
+      background-color: var(--um-bg);
+      color: var(--um-fg);
+      font-family: var(--um-font-sans);
+    }
+
+    .app-shell {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    .app-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .app-title-group h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 0 0 4px;
+    }
+
+    .app-subtitle {
+      font-size: 0.8125rem;
+      color: var(--um-muted-fg);
+      margin: 0;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Navigation Tabs */
+    .main-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-bottom: 1px solid var(--um-border);
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+
+    .main-tabs .tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      padding: 10px 14px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--um-muted-fg);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      min-height: 40px;
+      margin-bottom: -1px;
+    }
+
+    .main-tabs .tab:hover:not([aria-selected="true"]) {
+      color: var(--um-fg);
+    }
+
+    .main-tabs .tab[aria-selected="true"] {
+      color: var(--um-primary);
+      border-bottom-color: var(--um-primary);
+      font-weight: 600;
+    }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: var(--um-ext-danger-bg);
+      color: var(--um-ext-danger-fg);
+      border: 1px solid var(--um-ext-danger-border);
+    }
+
+    .count-pill.hidden {
+      display: none;
+    }
+
+    .tab-panel[hidden] {
+      display: none;
+    }
+
+    /* Layout helpers */
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-card {
+      background-color: var(--um-surface);
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius-lg);
+      box-shadow: var(--um-shadow-sm);
+      padding: 18px 20px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin: 0 0 2px;
+    }
+
+    .muted {
+      color: var(--um-muted-fg);
+      font-size: 0.8125rem;
+    }
+
+    .mono {
+      font-family: var(--um-font-mono);
+    }
+
+    /* Badges & Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      line-height: 1.4;
+      border: 1px solid var(--um-border);
+      background: var(--um-surface-muted);
+      color: var(--um-fg);
+    }
+
+    .pill.ok {
+      background: var(--um-ext-ok-bg);
+      color: var(--um-ext-ok-fg);
+      border-color: var(--um-ext-ok-border);
+    }
+
+    .pill.warn {
+      background: var(--um-ext-warn-bg);
+      color: var(--um-ext-warn-fg);
+      border-color: var(--um-ext-warn-border);
+    }
+
+    .pill.info {
+      background: var(--um-ext-info-bg);
+      color: var(--um-ext-info-fg);
+      border-color: var(--um-ext-info-border);
+    }
+
+    .pill.danger {
+      background: var(--um-ext-danger-bg);
+      color: var(--um-ext-danger-fg);
+      border-color: var(--um-ext-danger-border);
+    }
+
+    .pill.muted-pill {
+      opacity: 0.65;
+      text-decoration: line-through;
+    }
+
+    /* Endpoint & Code Blocks */
+    .endpoint-bar {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .endpoint-value {
+      flex: 1 1 260px;
+      display: flex;
+      align-items: center;
+      padding: 9px 12px;
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+      background: var(--um-ext-code-bg);
+      font-family: var(--um-font-mono);
+      font-size: 0.8125rem;
+      word-break: break-all;
+      user-select: all;
+    }
+
+    .sub-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .sub-tab {
+      min-height: 32px;
+      padding: 4px 12px;
+      font-size: 0.8125rem;
+      border-radius: var(--um-radius-sm);
+      border: 1px solid var(--um-border);
+      background: var(--um-surface);
+      color: var(--um-muted-fg);
+    }
+
+    .sub-tab[aria-selected="true"] {
+      background: var(--um-brand-soft);
+      border-color: var(--um-brand-border);
+      color: var(--um-primary);
+      font-weight: 600;
+    }
+
+    .code-wrap {
+      position: relative;
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+      background: var(--um-ext-code-bg);
+      overflow: hidden;
+    }
+
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      border-bottom: 1px solid var(--um-border);
+      font-size: 0.75rem;
+      color: var(--um-muted-fg);
+    }
+
+    .code-pre {
+      margin: 0;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: var(--um-font-mono);
+      font-size: 0.78rem;
+      line-height: 1.55;
+      white-space: pre;
+      color: var(--um-fg);
+    }
+
+    .btn-sm {
+      min-height: 30px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+    }
+
+    .btn-danger-outline {
+      color: var(--um-danger);
+      background: var(--um-surface);
+      border-color: var(--um-ext-danger-border);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--um-ext-danger-bg);
+    }
+
+    /* Info Grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .info-tile {
+      padding: 12px 14px;
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+      background: var(--um-surface-muted);
+    }
+
+    .info-tile-label {
+      font-size: 0.75rem;
+      color: var(--um-muted-fg);
+      margin-bottom: 4px;
+    }
+
+    .info-tile-value {
+      font-size: 0.875rem;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    /* Confirmations */
+    .confirm-item {
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+      padding: 14px 16px;
+      background: var(--um-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .confirm-item.urgent {
+      border-color: var(--um-ext-warn-border);
+    }
+
+    .confirm-summary {
+      padding: 10px 12px;
+      border-radius: var(--um-radius-sm);
+      background: var(--um-surface-muted);
+      border: 1px solid var(--um-border);
+      font-family: var(--um-font-mono);
+      font-size: 0.78rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+
+    .countdown {
+      font-family: var(--um-font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .countdown.expiring {
+      color: var(--um-danger);
+    }
+
+    /* Policy */
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .tier-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+      background: var(--um-surface);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .tier-option.selected {
+      border-color: var(--um-primary);
+      background: var(--um-brand-soft);
+    }
+
+    .tier-option.locked {
+      opacity: 0.58;
+      cursor: not-allowed;
+      background: var(--um-surface-muted);
+    }
+
+    .tier-option input {
+      margin-top: 2px;
+      flex: 0 0 auto;
+    }
+
+    .tier-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tier-desc {
+      font-size: 0.78rem;
+      color: var(--um-muted-fg);
+      margin-top: 3px;
+      font-weight: 400;
+    }
+
+    .domain-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+    }
+
+    .domain-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+      background: var(--um-surface);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .domain-toggle.locked {
+      opacity: 0.6;
+      cursor: not-allowed;
+      background: var(--um-surface-muted);
+    }
+
+    .domain-toggle-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    /* History & Tester */
+    .segmented {
+      display: inline-flex;
+      padding: 3px;
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+      background: var(--um-surface-muted);
+      gap: 3px;
+    }
+
+    .segmented button {
+      min-height: 30px;
+      padding: 4px 14px;
+      border: 1px solid transparent;
+      border-radius: var(--um-radius-sm);
+      background: transparent;
+      color: var(--um-muted-fg);
+      font-size: 0.8125rem;
+    }
+
+    .segmented button[aria-selected="true"] {
+      background: var(--um-surface);
+      color: var(--um-fg);
+      border-color: var(--um-border);
+      box-shadow: var(--um-shadow-sm);
+      font-weight: 600;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .filter-bar select,
+    .filter-bar input {
+      width: auto;
+      min-width: 150px;
+      flex: 1 1 160px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius);
+    }
+
+    .table-wrap table {
+      min-width: 720px;
+    }
+
+    .table-wrap tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tester-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    .tester-controls {
+      display: grid;
+      grid-template-columns: 160px minmax(0, 1fr);
+      gap: 10px;
+      align-items: end;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 14px 12px 24px; }
+      .tester-controls { grid-template-columns: 1fr; }
+    }
+
+    .json-editor {
+      font-family: var(--um-font-mono);
+      font-size: 0.8rem;
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    .result-pre {
+      max-height: 360px;
+      overflow: auto;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 16px;
+      color: var(--um-muted-fg);
+      border: 1px dashed var(--um-border);
+      border-radius: var(--um-radius);
+      font-size: 0.875rem;
+    }
+
+    .status-line {
+      font-size: 0.8125rem;
+      color: var(--um-muted-fg);
+      min-height: 1.25em;
+    }
+
+    .status-line.ok { color: var(--um-ext-ok-fg); }
+    .status-line.error { color: var(--um-danger); }
+
+    .notice-banner {
+      padding: 10px 14px;
+      border-radius: var(--um-radius);
+      border: 1px solid var(--um-border);
+      background: var(--um-surface-muted);
+      font-size: 0.8125rem;
+      color: var(--um-fg);
+    }
+
+    .notice-banner.warn {
+      background: var(--um-ext-warn-bg);
+      border-color: var(--um-ext-warn-border);
+      color: var(--um-ext-warn-fg);
+    }
+
+    .notice-banner.info {
+      background: var(--um-ext-info-bg);
+      border-color: var(--um-ext-info-border);
+      color: var(--um-ext-info-fg);
+    }
+
+    /* Modal Dialog */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--um-ext-backdrop);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop[hidden] {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 500px;
+      background: var(--um-surface);
+      border: 1px solid var(--um-border);
+      border-radius: var(--um-radius-lg);
+      box-shadow: var(--um-shadow-md);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .modal-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: var(--um-radius-sm);
+      background: var(--um-ext-danger-bg);
+      border: 1px solid var(--um-ext-danger-border);
+      color: var(--um-ext-danger-fg);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .modal-check input {
+      margin-top: 2px;
+      flex: 0 0 auto;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+  <script src="/_plugin-sdk/plugin-ui-sdk.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="app-title-group">
+        <h1 id="hdr-title">MCP Server</h1>
+        <p id="hdr-subtitle" class="app-subtitle">Connect external AI clients safely to your mailbox and workspace.</p>
+      </div>
+      <div class="header-meta">
+        <span id="hdr-mailbox" class="pill mono" hidden></span>
+        <span id="hdr-tier" class="pill info" hidden></span>
+        <button id="btn-refresh-all" type="button" class="btn-sm">Refresh</button>
+      </div>
+    </header>
+
+    <div id="global-status" class="status-line" role="status" aria-live="polite"></div>
+
+    <nav class="main-tabs" role="tablist" aria-label="MCP Workspace Sections">
+      <button id="tab-btn-connect" class="tab" type="button" role="tab" aria-selected="true" aria-controls="panel-connect" data-tab="connect">Connect</button>
+      <button id="tab-btn-confirmations" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-confirmations" data-tab="confirmations">
+        <span id="tab-label-confirmations">Confirmations</span>
+        <span id="pending-badge" class="count-pill hidden" aria-label="Pending confirmations">0</span>
+      </button>
+      <button id="tab-btn-policy" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-policy" data-tab="policy">Policy</button>
+      <button id="tab-btn-history-tester" class="tab" type="button" role="tab" aria-selected="false" aria-controls="panel-history-tester" data-tab="history-tester">History &amp; Tester</button>
+    </nav>
+
+    <!-- TAB 1: CONNECT -->
+    <section id="panel-connect" class="tab-panel stack" role="tabpanel" aria-labelledby="tab-btn-connect">
+      <div class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="connect-endpoint-heading">MCP Endpoint (Streamable HTTP)</h2>
+            <p id="connect-endpoint-desc" class="muted">Use this endpoint with OAuth 2.1 discovery or a Personal Access Token (PAT).</p>
+          </div>
+          <span class="pill ok mono">MCP 2025-03-26</span>
+        </div>
+        <div class="endpoint-bar">
+          <div id="connect-mcp-url" class="endpoint-value">—</div>
+          <button id="btn-copy-url" type="button" class="primary">Copy URL</button>
+        </div>
+        <div class="info-grid">
+          <div class="info-tile">
+            <div id="connect-mailbox-label" class="info-tile-label">Mailbox Identity</div>
+            <div id="connect-mailbox-val" class="info-tile-value mono">—</div>
+          </div>
+          <div class="info-tile">
+            <div id="connect-pat-label" class="info-tile-label">Personal Access Tokens (PAT)</div>
+            <div id="connect-pat-val" class="info-tile-value">—</div>
+            <div id="connect-pat-hint" class="muted" style="margin-top:4px;"></div>
+          </div>
+          <div class="info-tile">
+            <div id="connect-tier-label" class="info-tile-label">Effective Security Tier</div>
+            <div id="connect-tier-val" class="info-tile-value">—</div>
+            <div id="connect-floor-hint" class="muted" style="margin-top:4px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="connect-domains-heading">Enabled Capability Domains</h2>
+            <p id="connect-domains-desc" class="muted">Domains currently accessible through your MCP endpoint (admin floor intersected with personal preferences).</p>
+          </div>
+        </div>
+        <div id="connect-domains-list" class="row"></div>
+      </div>
+
+      <div class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="connect-snippets-heading">Client Configuration Snippets</h2>
+            <p id="connect-snippets-desc" class="muted">Pick your MCP client below and copy the ready-to-use configuration.</p>
+          </div>
+        </div>
+        <div id="snippet-tabs" class="sub-tabs" role="tablist" aria-label="Client Snippets">
+          <button type="button" class="sub-tab" role="tab" aria-selected="true" data-snippet="claude">Claude Desktop</button>
+          <button type="button" class="sub-tab" role="tab" aria-selected="false" data-snippet="cursor">Cursor</button>
+          <button type="button" class="sub-tab" role="tab" aria-selected="false" data-snippet="vscode">Windsurf / VS Code</button>
+          <button type="button" class="sub-tab" role="tab" aria-selected="false" data-snippet="bridge">urmail-mcp-bridge (stdio)</button>
+        </div>
+        <div class="code-wrap">
+          <div class="code-header">
+            <span id="snippet-filename" class="mono">claude_desktop_config.json</span>
+            <button id="btn-copy-snippet" type="button" class="btn-sm">Copy Snippet</button>
+          </div>
+          <pre id="snippet-code" class="code-pre"></pre>
+        </div>
+        <p id="snippet-note" class="muted" style="margin:0;"></p>
+      </div>
+    </section>
+
+    <!-- TAB 2: CONFIRMATIONS -->
+    <section id="panel-confirmations" class="tab-panel stack" role="tabpanel" aria-labelledby="tab-btn-confirmations" hidden>
+      <div class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="conf-heading">Pending High-Risk Confirmations</h2>
+            <p id="conf-desc" class="muted">High-risk operations requested by external MCP clients wait here for explicit browser approval. Auto-refreshes every 10 seconds.</p>
+          </div>
+          <div class="row">
+            <span id="conf-poll-note" class="muted"></span>
+            <button id="btn-conf-refresh" type="button" class="btn-sm">Refresh</button>
+          </div>
+        </div>
+        <div id="conf-status" class="status-line" role="status" aria-live="polite"></div>
+        <div id="conf-list" class="stack"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: POLICY -->
+    <section id="panel-policy" class="tab-panel stack" role="tabpanel" aria-labelledby="tab-btn-policy" hidden>
+      <div class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="pol-floor-heading">Organization Security Floor (Admin-Controlled)</h2>
+            <p id="pol-floor-desc" class="muted">Administrators enforce the minimum security baseline below. You may tighten your personal controls further, but cannot relax admin locks.</p>
+          </div>
+        </div>
+        <div id="pol-floor-summary" class="info-grid"></div>
+      </div>
+
+      <div class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="pol-tier-heading">Personal Confirmation Tier</h2>
+            <p id="pol-tier-desc" class="muted">Choose when external MCP actions require interactive approval in this browser.</p>
+          </div>
+        </div>
+        <div id="pol-tier-grid" class="tier-grid" role="radiogroup" aria-labelledby="pol-tier-heading"></div>
+      </div>
+
+      <div class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="pol-domains-heading">Personal Domain Access</h2>
+            <p id="pol-domains-desc" class="muted">Disable specific workspace domains for MCP clients even if enabled globally.</p>
+          </div>
+        </div>
+        <div id="pol-domains-grid" class="domain-grid"></div>
+        <div class="row-between" style="margin-top:6px;">
+          <div id="pol-status" class="status-line" role="status" aria-live="polite"></div>
+          <div class="row">
+            <button id="btn-pol-reset" type="button">Reset</button>
+            <button id="btn-pol-save" type="button" class="primary">Save Policy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: HISTORY & TESTER -->
+    <section id="panel-history-tester" class="tab-panel stack" role="tabpanel" aria-labelledby="tab-btn-history-tester" hidden>
+      <div class="row-between">
+        <div class="segmented" role="tablist" aria-label="History and Tester">
+          <button id="subtab-history" type="button" role="tab" aria-selected="true" data-subpanel="history">Call History</button>
+          <button id="subtab-tester" type="button" role="tab" aria-selected="false" data-subpanel="tester">Tool Tester</button>
+        </div>
+      </div>
+
+      <!-- History Sub-Panel -->
+      <div id="subpanel-history" class="section-card stack">
+        <div class="section-head">
+          <div>
+            <h2 id="hist-heading">Recent MCP Calls</h2>
+            <p id="hist-desc" class="muted">Metadata-only audit trail for your mailbox. Message bodies, arguments, and tokens are never stored.</p>
+          </div>
+          <button id="btn-hist-clear" type="button" class="btn-sm btn-danger-outline">Clear History</button>
+        </div>
+
+        <div class="filter-bar">
+          <select id="hist-filter-status" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="ok">ok</option>
+            <option value="error">error</option>
+            <option value="confirmation_required">confirmation_required</option>
+            <option value="denied">denied</option>
+            <option value="rate_limited">rate_limited</option>
+          </select>
+          <input id="hist-filter-tool" type="search" placeholder="Filter by tool name (e.g. mail.search_messages)" />
+          <button id="btn-hist-apply" type="button">Filter</button>
+        </div>
+
+        <div id="hist-status" class="status-line" role="status" aria-live="polite"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th id="th-time">Time</th>
+                <th id="th-tool">Tool</th>
+                <th id="th-kind">Kind</th>
+                <th id="th-risk">Risk</th>
+                <th id="th-status">Status</th>
+                <th id="th-latency">Latency</th>
+                <th id="th-auth">Auth</th>
+                <th id="th-source">Source</th>
+                <th id="th-error">Error Code</th>
+              </tr>
+            </thead>
+            <tbody id="hist-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="row-between">
+          <span id="hist-page-info" class="muted"></span>
+          <div class="row">
+            <button id="btn-hist-prev" type="button" class="btn-sm" disabled>Previous</button>
+            <button id="btn-hist-next" type="button" class="btn-sm" disabled>Next</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tester Sub-Panel -->
+      <div id="subpanel-tester" class="section-card stack" hidden>
+        <div class="section-head">
+          <div>
+            <h2 id="tester-heading">Interactive Tool, Resource &amp; Prompt Tester</h2>
+            <p id="tester-desc" class="muted">Test available MCP items using your current browser session. Calls are recorded with source=tester; high-risk operations require explicit confirmation.</p>
+          </div>
+          <button id="btn-tester-reload" type="button" class="btn-sm">Reload Catalog</button>
+        </div>
+
+        <div class="tester-layout">
+          <div class="tester-controls">
+            <div>
+              <label id="tester-kind-label" for="tester-kind">Kind</label>
+              <select id="tester-kind">
+                <option value="tool">Tool</option>
+                <option value="resource">Resource</option>
+                <option value="prompt">Prompt</option>
+              </select>
+            </div>
+            <div>
+              <label id="tester-item-label" for="tester-item">Item</label>
+              <select id="tester-item"></select>
+            </div>
+          </div>
+
+          <div id="tester-meta" class="notice-banner" hidden></div>
+
+          <div id="tester-uri-wrap" hidden>
+            <label id="tester-uri-label" for="tester-uri">Resource URI</label>
+            <input id="tester-uri" type="text" class="mono" placeholder="urmail://mailbox/folders" />
+          </div>
+
+          <div id="tester-schema-wrap" class="code-wrap" hidden>
+            <div class="code-header">
+              <span id="tester-schema-title">Input Schema</span>
+            </div>
+            <pre id="tester-schema-pre" class="code-pre"></pre>
+          </div>
+
+          <div id="tester-args-wrap">
+            <div class="row-between" style="margin-bottom:4px;">
+              <label id="tester-args-label" for="tester-args" style="margin:0;">Arguments (JSON)</label>
+              <div class="row">
+                <button id="btn-tester-example" type="button" class="btn-sm">Fill Template</button>
+                <button id="btn-tester-format" type="button" class="btn-sm">Format JSON</button>
+              </div>
+            </div>
+            <textarea id="tester-args" class="json-editor" spellcheck="false">{}</textarea>
+          </div>
+
+          <div class="row-between">
+            <div id="tester-status" class="status-line" role="status" aria-live="polite"></div>
+            <button id="btn-tester-run" type="button" class="primary">Run</button>
+          </div>
+
+          <div id="tester-result-wrap" class="code-wrap" hidden>
+            <div class="code-header">
+              <div class="row">
+                <span id="tester-result-title">Result</span>
+                <span id="tester-result-pill" class="pill"></span>
+                <span id="tester-result-latency" class="muted mono"></span>
+              </div>
+              <button id="btn-copy-result" type="button" class="btn-sm">Copy JSON</button>
+            </div>
+            <pre id="tester-result-pre" class="code-pre result-pre"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Double-Confirmation Modal -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div id="modal-dialog" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title" class="modal-title">Confirm Action</h3>
+      <p id="modal-desc" class="muted" style="margin:0;"></p>
+      <div id="modal-details" class="stack"></div>
+      <label id="modal-check-wrap" class="modal-check" hidden>
+        <input id="modal-checkbox" type="checkbox" />
+        <span id="modal-check-text">I have verified the parameters and confirm executing this high-risk action.</span>
+      </label>
+      <div class="modal-actions">
+        <button id="btn-modal-cancel" type="button">Cancel</button>
+        <button id="btn-modal-confirm" type="button" class="danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const DOMAIN_ORDER = ["mail", "calendar", "contacts", "tasks", "notes", "app_tools"];
+      const TIER_ORDER = ["balanced", "strict", "read_only"];
+      const TIER_RANK = { balanced: 1, strict: 2, read_only: 3 };
+      const HISTORY_LIMIT = 50;
+      const POLL_INTERVAL_MS = 10000;
+      const SUMMARY_TRUNCATE_LEN = 240;
+
+      const FALLBACK_I18N = {
+        en: {
+          "plugin.urmail_mcp.ui.title": "MCP Server",
+          "plugin.urmail_mcp.ui.subtitle": "Connect external AI clients safely to your mailbox and workspace.",
+          "plugin.urmail_mcp.ui.refresh": "Refresh",
+          "plugin.urmail_mcp.ui.tab_connect": "Connect",
+          "plugin.urmail_mcp.ui.tab_confirmations": "Confirmations",
+          "plugin.urmail_mcp.ui.tab_policy": "Policy",
+          "plugin.urmail_mcp.ui.tab_history_tester": "History & Tester",
+          "plugin.urmail_mcp.ui.connect_endpoint_heading": "MCP Endpoint (Streamable HTTP)",
+          "plugin.urmail_mcp.ui.connect_endpoint_desc": "Use this endpoint with OAuth 2.1 discovery or a Personal Access Token (PAT).",
+          "plugin.urmail_mcp.ui.copy_url": "Copy URL",
+          "plugin.urmail_mcp.ui.copied": "Copied",
+          "plugin.urmail_mcp.ui.copy_failed": "Copy failed — please select and copy manually.",
+          "plugin.urmail_mcp.ui.mailbox_identity": "Mailbox Identity",
+          "plugin.urmail_mcp.ui.pat_status_label": "Personal Access Tokens (PAT)",
+          "plugin.urmail_mcp.ui.pat_allowed": "Allowed",
+          "plugin.urmail_mcp.ui.pat_disabled": "Disabled by administrator",
+          "plugin.urmail_mcp.ui.pat_hint_allowed": "Create a PAT (urp_...) in Settings:",
+          "plugin.urmail_mcp.ui.pat_hint_disabled": "Use OAuth 2.1 login (e.g. urmail-mcp-bridge login) to authenticate.",
+          "plugin.urmail_mcp.ui.effective_tier_label": "Effective Security Tier",
+          "plugin.urmail_mcp.ui.admin_floor_prefix": "Admin floor:",
+          "plugin.urmail_mcp.ui.enabled_domains_heading": "Enabled Capability Domains",
+          "plugin.urmail_mcp.ui.enabled_domains_desc": "Domains currently accessible through your MCP endpoint (admin floor intersected with personal preferences).",
+          "plugin.urmail_mcp.ui.snippets_heading": "Client Configuration Snippets",
+          "plugin.urmail_mcp.ui.snippets_desc": "Pick your MCP client below and copy the ready-to-use configuration.",
+          "plugin.urmail_mcp.ui.copy_snippet": "Copy Snippet",
+          "plugin.urmail_mcp.ui.snippet_note_claude": "Claude Desktop supports remote Streamable HTTP MCP servers with OAuth 2.1, or stdio via urmail-mcp-bridge.",
+          "plugin.urmail_mcp.ui.snippet_note_cursor": "Save to ~/.cursor/mcp.json or .cursor/mcp.json in your workspace. Cursor discovers OAuth 2.1 automatically.",
+          "plugin.urmail_mcp.ui.snippet_note_vscode": "Save to .vscode/mcp.json (VS Code) or Windsurf MCP settings.",
+          "plugin.urmail_mcp.ui.snippet_note_bridge": "Run `urmail-mcp-bridge login --url <site>` once for OAuth 2.1 PKCE, or pass URMAIL_MCP_TOKEN with a PAT.",
+          "plugin.urmail_mcp.ui.domain_mail": "Mail",
+          "plugin.urmail_mcp.ui.domain_calendar": "Calendar",
+          "plugin.urmail_mcp.ui.domain_contacts": "Contacts & Directory",
+          "plugin.urmail_mcp.ui.domain_tasks": "Tasks",
+          "plugin.urmail_mcp.ui.domain_notes": "Notes",
+          "plugin.urmail_mcp.ui.domain_app_tools": "App Tools",
+          "plugin.urmail_mcp.ui.domain_on": "Enabled",
+          "plugin.urmail_mcp.ui.domain_off": "Disabled",
+          "plugin.urmail_mcp.ui.tier_balanced": "Balanced",
+          "plugin.urmail_mcp.ui.tier_balanced_desc": "Confirm unfamiliar recipients, permanent/bulk deletes, external calendar invites, and destructive app tools.",
+          "plugin.urmail_mcp.ui.tier_strict": "Strict",
+          "plugin.urmail_mcp.ui.tier_strict_desc": "Require browser confirmation for all sends, all deletes, attendee event edits, and destructive app tools.",
+          "plugin.urmail_mcp.ui.tier_read_only": "Read-Only",
+          "plugin.urmail_mcp.ui.tier_read_only_desc": "Block all write, send, and delete tools. External clients can only read and search.",
+          "plugin.urmail_mcp.ui.conf_heading": "Pending High-Risk Confirmations",
+          "plugin.urmail_mcp.ui.conf_desc": "High-risk operations requested by external MCP clients wait here for explicit browser approval. Auto-refreshes every 10 seconds.",
+          "plugin.urmail_mcp.ui.conf_empty": "No confirmation requests right now.",
+          "plugin.urmail_mcp.ui.conf_poll_note": "Auto-polling: 10s",
+          "plugin.urmail_mcp.ui.conf_approve": "Approve",
+          "plugin.urmail_mcp.ui.conf_deny": "Deny",
+          "plugin.urmail_mcp.ui.conf_expires_in": "Expires in",
+          "plugin.urmail_mcp.ui.conf_expired": "Expired",
+          "plugin.urmail_mcp.ui.conf_created": "Requested:",
+          "plugin.urmail_mcp.ui.conf_show_more": "Show full summary",
+          "plugin.urmail_mcp.ui.conf_show_less": "Show less",
+          "plugin.urmail_mcp.ui.conf_approved_msg": "Confirmation approved. The client may now retry once.",
+          "plugin.urmail_mcp.ui.conf_denied_msg": "Confirmation denied.",
+          "plugin.urmail_mcp.ui.modal_approve_title": "Approve High-Risk MCP Action",
+          "plugin.urmail_mcp.ui.modal_approve_desc": "Approving grants a single-use authorization bound to the exact arguments below. The external MCP client must retry before expiry.",
+          "plugin.urmail_mcp.ui.modal_approve_check": "I have reviewed the tool and arguments and confirm approving this action.",
+          "plugin.urmail_mcp.ui.modal_approve_btn": "Confirm Approve",
+          "plugin.urmail_mcp.ui.modal_cancel": "Cancel",
+          "plugin.urmail_mcp.ui.pol_floor_heading": "Organization Security Floor (Admin-Controlled)",
+          "plugin.urmail_mcp.ui.pol_floor_desc": "Administrators enforce the minimum security baseline below. You may tighten your personal controls further, but cannot relax admin locks.",
+          "plugin.urmail_mcp.ui.pol_tier_heading": "Personal Confirmation Tier",
+          "plugin.urmail_mcp.ui.pol_tier_desc": "Choose when external MCP actions require interactive approval in this browser.",
+          "plugin.urmail_mcp.ui.pol_domains_heading": "Personal Domain Access",
+          "plugin.urmail_mcp.ui.pol_domains_desc": "Disable specific workspace domains for MCP clients even if enabled globally.",
+          "plugin.urmail_mcp.ui.pol_locked_admin": "Locked by admin",
+          "plugin.urmail_mcp.ui.pol_disabled_admin": "Disabled by admin",
+          "plugin.urmail_mcp.ui.pol_forbid_send": "Direct Send",
+          "plugin.urmail_mcp.ui.pol_forbid_delete": "Permanent Delete",
+          "plugin.urmail_mcp.ui.pol_blocked": "Forbidden by admin",
+          "plugin.urmail_mcp.ui.pol_permitted": "Allowed (subject to tier)",
+          "plugin.urmail_mcp.ui.pol_save": "Save Policy",
+          "plugin.urmail_mcp.ui.pol_reset": "Reset",
+          "plugin.urmail_mcp.ui.pol_saving": "Saving policy...",
+          "plugin.urmail_mcp.ui.pol_saved": "Personal policy saved.",
+          "plugin.urmail_mcp.ui.subtab_history": "Call History",
+          "plugin.urmail_mcp.ui.subtab_tester": "Tool Tester",
+          "plugin.urmail_mcp.ui.hist_heading": "Recent MCP Calls",
+          "plugin.urmail_mcp.ui.hist_desc": "Metadata-only audit trail for your mailbox. Message bodies, arguments, and tokens are never stored.",
+          "plugin.urmail_mcp.ui.hist_clear": "Clear History",
+          "plugin.urmail_mcp.ui.hist_clear_title": "Clear Call History",
+          "plugin.urmail_mcp.ui.hist_clear_desc": "Delete all stored MCP call metadata records for your mailbox? This cannot be undone.",
+          "plugin.urmail_mcp.ui.hist_clear_confirm": "Clear All",
+          "plugin.urmail_mcp.ui.hist_cleared": "Call history cleared.",
+          "plugin.urmail_mcp.ui.hist_all_statuses": "All statuses",
+          "plugin.urmail_mcp.ui.hist_tool_placeholder": "Filter by tool name (e.g. mail.search_messages)",
+          "plugin.urmail_mcp.ui.hist_filter_btn": "Filter",
+          "plugin.urmail_mcp.ui.hist_empty": "No MCP call records match the current filter.",
+          "plugin.urmail_mcp.ui.hist_prev": "Previous",
+          "plugin.urmail_mcp.ui.hist_next": "Next",
+          "plugin.urmail_mcp.ui.th_time": "Time",
+          "plugin.urmail_mcp.ui.th_tool": "Tool",
+          "plugin.urmail_mcp.ui.th_kind": "Kind",
+          "plugin.urmail_mcp.ui.th_risk": "Risk",
+          "plugin.urmail_mcp.ui.th_status": "Status",
+          "plugin.urmail_mcp.ui.th_latency": "Latency",
+          "plugin.urmail_mcp.ui.th_auth": "Auth",
+          "plugin.urmail_mcp.ui.th_source": "Source",
+          "plugin.urmail_mcp.ui.th_error": "Error Code",
+          "plugin.urmail_mcp.ui.tester_heading": "Interactive Tool, Resource & Prompt Tester",
+          "plugin.urmail_mcp.ui.tester_desc": "Test available MCP items using your current browser session. Calls are recorded with source=tester; high-risk operations require explicit confirmation.",
+          "plugin.urmail_mcp.ui.tester_reload": "Reload Catalog",
+          "plugin.urmail_mcp.ui.tester_kind": "Kind",
+          "plugin.urmail_mcp.ui.tester_kind_tool": "Tool",
+          "plugin.urmail_mcp.ui.tester_kind_resource": "Resource",
+          "plugin.urmail_mcp.ui.tester_kind_prompt": "Prompt",
+          "plugin.urmail_mcp.ui.tester_item": "Item",
+          "plugin.urmail_mcp.ui.tester_no_items": "No items available for this kind.",
+          "plugin.urmail_mcp.ui.tester_uri": "Resource URI",
+          "plugin.urmail_mcp.ui.tester_schema": "Input Schema",
+          "plugin.urmail_mcp.ui.tester_prompt_args": "Prompt Arguments",
+          "plugin.urmail_mcp.ui.tester_args": "Arguments (JSON)",
+          "plugin.urmail_mcp.ui.tester_fill_example": "Fill Template",
+          "plugin.urmail_mcp.ui.tester_format": "Format JSON",
+          "plugin.urmail_mcp.ui.tester_run": "Run",
+          "plugin.urmail_mcp.ui.tester_running": "Running...",
+          "plugin.urmail_mcp.ui.tester_invalid_json": "Arguments must be a valid JSON object.",
+          "plugin.urmail_mcp.ui.tester_result": "Result",
+          "plugin.urmail_mcp.ui.tester_copy_result": "Copy JSON",
+          "plugin.urmail_mcp.ui.tester_confirm_title": "Confirm High-Risk Tester Invocation",
+          "plugin.urmail_mcp.ui.tester_confirm_desc": "This operation modifies, sends, or deletes real mailbox data. Confirm to execute with confirmed_high_risk=true.",
+          "plugin.urmail_mcp.ui.tester_confirm_check": "I understand this runs against my real mailbox data and want to proceed.",
+          "plugin.urmail_mcp.ui.tester_confirm_btn": "Execute Action"
+        },
+        "zh-CN": {
+          "plugin.urmail_mcp.ui.title": "MCP 服务",
+          "plugin.urmail_mcp.ui.subtitle": "将外部 AI 客户端安全连接到您的邮箱与团队工作台。",
+          "plugin.urmail_mcp.ui.refresh": "刷新",
+          "plugin.urmail_mcp.ui.tab_connect": "连接向导",
+          "plugin.urmail_mcp.ui.tab_confirmations": "待确认队列",
+          "plugin.urmail_mcp.ui.tab_policy": "安全策略",
+          "plugin.urmail_mcp.ui.tab_history_tester": "历史与调试",
+          "plugin.urmail_mcp.ui.connect_endpoint_heading": "MCP 接入地址（Streamable HTTP）",
+          "plugin.urmail_mcp.ui.connect_endpoint_desc": "支持 OAuth 2.1 自动发现或个人访问令牌（PAT）连接。",
+          "plugin.urmail_mcp.ui.copy_url": "复制地址",
+          "plugin.urmail_mcp.ui.copied": "已复制",
+          "plugin.urmail_mcp.ui.copy_failed": "复制失败，请手动选中复制。",
+          "plugin.urmail_mcp.ui.mailbox_identity": "当前邮箱身份",
+          "plugin.urmail_mcp.ui.pat_status_label": "个人访问令牌（PAT）",
+          "plugin.urmail_mcp.ui.pat_allowed": "允许使用",
+          "plugin.urmail_mcp.ui.pat_disabled": "管理员已禁用",
+          "plugin.urmail_mcp.ui.pat_hint_allowed": "可在设置中创建 PAT（urp_...）：",
+          "plugin.urmail_mcp.ui.pat_hint_disabled": "请使用 OAuth 2.1 登录认证（如 urmail-mcp-bridge login）。",
+          "plugin.urmail_mcp.ui.effective_tier_label": "当前生效安全档位",
+          "plugin.urmail_mcp.ui.admin_floor_prefix": "管理员下限：",
+          "plugin.urmail_mcp.ui.enabled_domains_heading": "已启用能力域",
+          "plugin.urmail_mcp.ui.enabled_domains_desc": "当前 MCP 接口可访问的工作台能力域（管理员下限与个人偏好的交集）。",
+          "plugin.urmail_mcp.ui.snippets_heading": "客户端配置片段",
+          "plugin.urmail_mcp.ui.snippets_desc": "选择您使用的 MCP 客户端并一键复制配置。",
+          "plugin.urmail_mcp.ui.copy_snippet": "复制配置",
+          "plugin.urmail_mcp.ui.snippet_note_claude": "Claude Desktop 支持直接配置远程 Streamable HTTP（OAuth 2.1），或使用 urmail-mcp-bridge 进行 stdio 桥接。",
+          "plugin.urmail_mcp.ui.snippet_note_cursor": "保存到 ~/.cursor/mcp.json 或项目 .cursor/mcp.json，Cursor 会自动完成 OAuth 2.1 发现。",
+          "plugin.urmail_mcp.ui.snippet_note_vscode": "保存到 .vscode/mcp.json（VS Code）或 Windsurf MCP 配置。",
+          "plugin.urmail_mcp.ui.snippet_note_bridge": "先运行 `urmail-mcp-bridge login --url <站点>` 完成 OAuth 2.1 PKCE 登录，或配置 URMAIL_MCP_TOKEN 使用 PAT。",
+          "plugin.urmail_mcp.ui.domain_mail": "邮件",
+          "plugin.urmail_mcp.ui.domain_calendar": "日历",
+          "plugin.urmail_mcp.ui.domain_contacts": "通讯录与组织目录",
+          "plugin.urmail_mcp.ui.domain_tasks": "任务",
+          "plugin.urmail_mcp.ui.domain_notes": "笔记",
+          "plugin.urmail_mcp.ui.domain_app_tools": "插件工具",
+          "plugin.urmail_mcp.ui.domain_on": "已开启",
+          "plugin.urmail_mcp.ui.domain_off": "已关闭",
+          "plugin.urmail_mcp.ui.tier_balanced": "平衡模式",
+          "plugin.urmail_mcp.ui.tier_balanced_desc": "陌生收件人发信、永久/批量删除、含外部参会人日程和破坏性插件工具需要确认。",
+          "plugin.urmail_mcp.ui.tier_strict": "严格模式",
+          "plugin.urmail_mcp.ui.tier_strict_desc": "所有发信、所有删除、含参会人日程修改和破坏性插件工具均须浏览器确认。",
+          "plugin.urmail_mcp.ui.tier_read_only": "仅只读",
+          "plugin.urmail_mcp.ui.tier_read_only_desc": "禁用全部写、发、删工具，外部客户端仅可执行读取与搜索。",
+          "plugin.urmail_mcp.ui.conf_heading": "待确认高危操作",
+          "plugin.urmail_mcp.ui.conf_desc": "外部 MCP 客户端发起的高危操作将在此等待您的浏览器显式批准。每 10 秒自动刷新。",
+          "plugin.urmail_mcp.ui.conf_empty": "当前没有待确认的高危操作。",
+          "plugin.urmail_mcp.ui.conf_poll_note": "自动轮询：10秒",
+          "plugin.urmail_mcp.ui.conf_approve": "批准",
+          "plugin.urmail_mcp.ui.conf_deny": "拒绝",
+          "plugin.urmail_mcp.ui.conf_expires_in": "剩余",
+          "plugin.urmail_mcp.ui.conf_expired": "已过期",
+          "plugin.urmail_mcp.ui.conf_created": "发起时间：",
+          "plugin.urmail_mcp.ui.conf_show_more": "展开完整摘要",
+          "plugin.urmail_mcp.ui.conf_show_less": "收起",
+          "plugin.urmail_mcp.ui.conf_approved_msg": "已批准，外部客户端可在过期前重试一次。",
+          "plugin.urmail_mcp.ui.conf_denied_msg": "已拒绝该高危操作。",
+          "plugin.urmail_mcp.ui.modal_approve_title": "二次确认批准高危操作",
+          "plugin.urmail_mcp.ui.modal_approve_desc": "批准后仅允许外部 MCP 客户端使用完全一致的参数在有效期内执行一次。",
+          "plugin.urmail_mcp.ui.modal_approve_check": "我已核对工具与参数摘要，确认批准执行此次高危操作。",
+          "plugin.urmail_mcp.ui.modal_approve_btn": "确认批准",
+          "plugin.urmail_mcp.ui.modal_cancel": "取消",
+          "plugin.urmail_mcp.ui.pol_floor_heading": "组织安全下限（管理员锁定）",
+          "plugin.urmail_mcp.ui.pol_floor_desc": "管理员已设定以下最低安全基线。您可以自行进一步收紧个人设置，但无法放宽管理员锁定项。",
+          "plugin.urmail_mcp.ui.pol_tier_heading": "个人确认档位",
+          "plugin.urmail_mcp.ui.pol_tier_desc": "选择哪些外部 MCP 操作需要在浏览器中经过您的手动确认。",
+          "plugin.urmail_mcp.ui.pol_domains_heading": "个人能力域开关",
+          "plugin.urmail_mcp.ui.pol_domains_desc": "即使全局开启了某能力域，您仍可为自己的账号单独关闭。",
+          "plugin.urmail_mcp.ui.pol_locked_admin": "管理员已锁定",
+          "plugin.urmail_mcp.ui.pol_disabled_admin": "管理员已禁用",
+          "plugin.urmail_mcp.ui.pol_forbid_send": "直接发信",
+          "plugin.urmail_mcp.ui.pol_forbid_delete": "永久删除",
+          "plugin.urmail_mcp.ui.pol_blocked": "管理员禁止",
+          "plugin.urmail_mcp.ui.pol_permitted": "允许（受档位约束）",
+          "plugin.urmail_mcp.ui.pol_save": "保存策略",
+          "plugin.urmail_mcp.ui.pol_reset": "重置",
+          "plugin.urmail_mcp.ui.pol_saving": "正在保存...",
+          "plugin.urmail_mcp.ui.pol_saved": "个人安全策略已保存。",
+          "plugin.urmail_mcp.ui.subtab_history": "调用历史",
+          "plugin.urmail_mcp.ui.subtab_tester": "工具调试台",
+          "plugin.urmail_mcp.ui.hist_heading": "近期 MCP 调用记录",
+          "plugin.urmail_mcp.ui.hist_desc": "仅记录您本人的调用元数据，绝不保存邮件正文、请求参数或令牌内容。",
+          "plugin.urmail_mcp.ui.hist_clear": "清空历史",
+          "plugin.urmail_mcp.ui.hist_clear_title": "清空调用历史",
+          "plugin.urmail_mcp.ui.hist_clear_desc": "确定删除您账号下所有已记录的 MCP 调用元数据吗？此操作不可撤销。",
+          "plugin.urmail_mcp.ui.hist_clear_confirm": "确认清空",
+          "plugin.urmail_mcp.ui.hist_cleared": "调用历史已清空。",
+          "plugin.urmail_mcp.ui.hist_all_statuses": "全部状态",
+          "plugin.urmail_mcp.ui.hist_tool_placeholder": "按工具名筛选（如 mail.search_messages）",
+          "plugin.urmail_mcp.ui.hist_filter_btn": "筛选",
+          "plugin.urmail_mcp.ui.hist_empty": "当前筛选条件下没有调用记录。",
+          "plugin.urmail_mcp.ui.hist_prev": "上一页",
+          "plugin.urmail_mcp.ui.hist_next": "下一页",
+          "plugin.urmail_mcp.ui.th_time": "时间",
+          "plugin.urmail_mcp.ui.th_tool": "工具",
+          "plugin.urmail_mcp.ui.th_kind": "类型",
+          "plugin.urmail_mcp.ui.th_risk": "风险",
+          "plugin.urmail_mcp.ui.th_status": "状态",
+          "plugin.urmail_mcp.ui.th_latency": "耗时",
+          "plugin.urmail_mcp.ui.th_auth": "认证",
+          "plugin.urmail_mcp.ui.th_source": "来源",
+          "plugin.urmail_mcp.ui.th_error": "错误码",
+          "plugin.urmail_mcp.ui.tester_heading": "工具 / 资源 / 提示词调试台",
+          "plugin.urmail_mcp.ui.tester_desc": "通过当前浏览器会话调试可用 MCP 能力。记录将标记为 source=tester；高危操作需显式确认。",
+          "plugin.urmail_mcp.ui.tester_reload": "重新加载目录",
+          "plugin.urmail_mcp.ui.tester_kind": "类型",
+          "plugin.urmail_mcp.ui.tester_kind_tool": "工具（Tool）",
+          "plugin.urmail_mcp.ui.tester_kind_resource": "资源（Resource）",
+          "plugin.urmail_mcp.ui.tester_kind_prompt": "提示词（Prompt）",
+          "plugin.urmail_mcp.ui.tester_item": "选择项目",
+          "plugin.urmail_mcp.ui.tester_no_items": "该类型下暂无可用项目。",
+          "plugin.urmail_mcp.ui.tester_uri": "资源 URI",
+          "plugin.urmail_mcp.ui.tester_schema": "参数 Schema",
+          "plugin.urmail_mcp.ui.tester_prompt_args": "提示词参数说明",
+          "plugin.urmail_mcp.ui.tester_args": "调用参数（JSON）",
+          "plugin.urmail_mcp.ui.tester_fill_example": "填充模板",
+          "plugin.urmail_mcp.ui.tester_format": "格式化 JSON",
+          "plugin.urmail_mcp.ui.tester_run": "运行",
+          "plugin.urmail_mcp.ui.tester_running": "正在执行...",
+          "plugin.urmail_mcp.ui.tester_invalid_json": "参数必须是合法的 JSON 对象。",
+          "plugin.urmail_mcp.ui.tester_result": "返回结果",
+          "plugin.urmail_mcp.ui.tester_copy_result": "复制结果",
+          "plugin.urmail_mcp.ui.tester_confirm_title": "确认执行高危调试操作",
+          "plugin.urmail_mcp.ui.tester_confirm_desc": "此操作将修改、发送或删除您的真实邮箱数据。确认后将以 confirmed_high_risk=true 执行。",
+          "plugin.urmail_mcp.ui.tester_confirm_check": "我已知晓此操作将作用于真实数据，确认继续执行。",
+          "plugin.urmail_mcp.ui.tester_confirm_btn": "确认执行"
+        }
+      };
+
+      const sdk = window.UrmailPluginUISDK;
+      const bridge = sdk ? sdk.createPluginUIBridge() : null;
+
+      const state = {
+        locale: "en",
+        activeTab: "connect",
+        activeSnippet: "claude",
+        activeSubpanel: "history",
+        connectInfo: null,
+        confirmations: [],
+        pendingCount: 0,
+        expandedSummaries: new Set(),
+        policy: null,
+        policyDraft: null,
+        historyItems: [],
+        historyTotal: 0,
+        historyOffset: 0,
+        historyStatusFilter: "",
+        historyToolFilter: "",
+        catalog: { tools: [], resources: [], prompts: [] },
+        catalogLoaded: false,
+        lastTesterResultText: "",
+        modalHandler: null,
+        pollTimer: null,
+        countdownTimer: null
+      };
+
+      function resolveLocalePack(locale) {
+        const lower = String(locale || "en").toLowerCase();
+        return lower.startsWith("zh") ? FALLBACK_I18N["zh-CN"] : FALLBACK_I18N.en;
+      }
+
+      function t(key, fallback) {
+        const pack = resolveLocalePack(state.locale);
+        const localFallback = Object.prototype.hasOwnProperty.call(pack, key)
+          ? pack[key]
+          : (fallback || FALLBACK_I18N.en[key] || key);
+        if (bridge && typeof bridge.t === "function") {
+          return bridge.t(key, localFallback);
+        }
+        return localFallback;
+      }
+
+      function apiRpc(method, path, body) {
+        if (!bridge) {
+          return Promise.reject(new Error("Plugin UI bridge unavailable"));
+        }
+        return bridge.rpc(method, path, body);
+      }
+
+      function notifyResize() {
+        if (!bridge) return;
+        const height = Math.max(
+          document.body ? document.body.scrollHeight : 0,
+          document.documentElement ? document.documentElement.scrollHeight : 0
+        ) + 24;
+        bridge.resize(height).catch(function () {});
+      }
+
+      function setStatusLine(id, message, tone) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = message || "";
+        el.className = "status-line" + (tone ? " " + tone : "");
+        notifyResize();
+      }
+
+      function copyText(text, buttonEl) {
+        const str = String(text || "");
+        const done = function (ok) {
+          if (!buttonEl) return;
+          const prev = buttonEl.textContent;
+          buttonEl.textContent = ok ? t("plugin.urmail_mcp.ui.copied", "Copied") : t("plugin.urmail_mcp.ui.copy_failed", "Copy failed");
+          setTimeout(function () {
+            buttonEl.textContent = prev;
+          }, 1600);
+        };
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(str).then(function () {
+            done(true);
+          }).catch(function () {
+            done(fallbackCopy(str));
+          });
+          return;
+        }
+        done(fallbackCopy(str));
+      }
+
+      function fallbackCopy(str) {
+        try {
+          const area = document.createElement("textarea");
+          area.value = str;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.top = "-9999px";
+          document.body.appendChild(area);
+          area.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(area);
+          return Boolean(ok);
+        } catch (_) {
+          return false;
+        }
+      }
+
+      function formatTime(raw) {
+        if (!raw) return "—";
+        const d = new Date(raw);
+        if (Number.isNaN(d.getTime())) return String(raw);
+        try {
+          return d.toLocaleString(state.locale || undefined, {
+            month: "short",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false
+          });
+        } catch (_) {
+          return d.toISOString();
+        }
+      }
+
+      function domainLabel(key) {
+        return t("plugin.urmail_mcp.ui.domain_" + key, key);
+      }
+
+      function tierLabel(tier) {
+        return t("plugin.urmail_mcp.ui.tier_" + tier, tier || "balanced");
+      }
+
+      function riskPillClass(risk) {
+        const r = String(risk || "").toLowerCase();
+        if (r === "destructive" || r === "critical" || r === "high") return "pill danger";
+        if (r === "write" || r === "medium") return "pill warn";
+        if (r === "read" || r === "low") return "pill ok";
+        return "pill";
+      }
+
+      function statusPillClass(st) {
+        const s = String(st || "").toLowerCase();
+        if (s === "ok" || s === "approved" || s === "executed") return "pill ok";
+        if (s === "pending" || s === "confirmation_required" || s === "rate_limited") return "pill warn";
+        if (s === "error" || s === "denied" || s === "expired" || s === "failed") return "pill danger";
+        return "pill";
+      }
+
+      function sanitizeSummaryText(raw) {
+        return String(raw || "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim();
+      }
+
+      function applyStaticLabels() {
+        document.title = t("plugin.urmail_mcp.ui.title", "MCP Server");
+        const setText = function (id, key) {
+          const el = document.getElementById(id);
+          if (el) el.textContent = t(key);
+        };
+        setText("hdr-title", "plugin.urmail_mcp.ui.title");
+        setText("hdr-subtitle", "plugin.urmail_mcp.ui.subtitle");
+        setText("btn-refresh-all", "plugin.urmail_mcp.ui.refresh");
+        setText("tab-btn-connect", "plugin.urmail_mcp.ui.tab_connect");
+        setText("tab-label-confirmations", "plugin.urmail_mcp.ui.tab_confirmations");
+        setText("tab-btn-policy", "plugin.urmail_mcp.ui.tab_policy");
+        setText("tab-btn-history-tester", "plugin.urmail_mcp.ui.tab_history_tester");
+
+        setText("connect-endpoint-heading", "plugin.urmail_mcp.ui.connect_endpoint_heading");
+        setText("connect-endpoint-desc", "plugin.urmail_mcp.ui.connect_endpoint_desc");
+        setText("btn-copy-url", "plugin.urmail_mcp.ui.copy_url");
+        setText("connect-mailbox-label", "plugin.urmail_mcp.ui.mailbox_identity");
+        setText("connect-pat-label", "plugin.urmail_mcp.ui.pat_status_label");
+        setText("connect-tier-label", "plugin.urmail_mcp.ui.effective_tier_label");
+        setText("connect-domains-heading", "plugin.urmail_mcp.ui.enabled_domains_heading");
+        setText("connect-domains-desc", "plugin.urmail_mcp.ui.enabled_domains_desc");
+        setText("connect-snippets-heading", "plugin.urmail_mcp.ui.snippets_heading");
+        setText("connect-snippets-desc", "plugin.urmail_mcp.ui.snippets_desc");
+        setText("btn-copy-snippet", "plugin.urmail_mcp.ui.copy_snippet");
+
+        setText("conf-heading", "plugin.urmail_mcp.ui.conf_heading");
+        setText("conf-desc", "plugin.urmail_mcp.ui.conf_desc");
+        setText("conf-poll-note", "plugin.urmail_mcp.ui.conf_poll_note");
+        setText("btn-conf-refresh", "plugin.urmail_mcp.ui.refresh");
+
+        setText("pol-floor-heading", "plugin.urmail_mcp.ui.pol_floor_heading");
+        setText("pol-floor-desc", "plugin.urmail_mcp.ui.pol_floor_desc");
+        setText("pol-tier-heading", "plugin.urmail_mcp.ui.pol_tier_heading");
+        setText("pol-tier-desc", "plugin.urmail_mcp.ui.pol_tier_desc");
+        setText("pol-domains-heading", "plugin.urmail_mcp.ui.pol_domains_heading");
+        setText("pol-domains-desc", "plugin.urmail_mcp.ui.pol_domains_desc");
+        setText("btn-pol-reset", "plugin.urmail_mcp.ui.pol_reset");
+        setText("btn-pol-save", "plugin.urmail_mcp.ui.pol_save");
+
+        setText("subtab-history", "plugin.urmail_mcp.ui.subtab_history");
+        setText("subtab-tester", "plugin.urmail_mcp.ui.subtab_tester");
+        setText("hist-heading", "plugin.urmail_mcp.ui.hist_heading");
+        setText("hist-desc", "plugin.urmail_mcp.ui.hist_desc");
+        setText("btn-hist-clear", "plugin.urmail_mcp.ui.hist_clear");
+        setText("btn-hist-apply", "plugin.urmail_mcp.ui.hist_filter_btn");
+        setText("btn-hist-prev", "plugin.urmail_mcp.ui.hist_prev");
+        setText("btn-hist-next", "plugin.urmail_mcp.ui.hist_next");
+        setText("th-time", "plugin.urmail_mcp.ui.th_time");
+        setText("th-tool", "plugin.urmail_mcp.ui.th_tool");
+        setText("th-kind", "plugin.urmail_mcp.ui.th_kind");
+        setText("th-risk", "plugin.urmail_mcp.ui.th_risk");
+        setText("th-status", "plugin.urmail_mcp.ui.th_status");
+        setText("th-latency", "plugin.urmail_mcp.ui.th_latency");
+        setText("th-auth", "plugin.urmail_mcp.ui.th_auth");
+        setText("th-source", "plugin.urmail_mcp.ui.th_source");
+        setText("th-error", "plugin.urmail_mcp.ui.th_error");
+
+        const statusSelect = document.getElementById("hist-filter-status");
+        if (statusSelect && statusSelect.options.length > 0) {
+          statusSelect.options[0].textContent = t("plugin.urmail_mcp.ui.hist_all_statuses");
+        }
+        const toolInput = document.getElementById("hist-filter-tool");
+        if (toolInput) {
+          toolInput.placeholder = t("plugin.urmail_mcp.ui.hist_tool_placeholder");
+        }
+
+        setText("tester-heading", "plugin.urmail_mcp.ui.tester_heading");
+        setText("tester-desc", "plugin.urmail_mcp.ui.tester_desc");
+        setText("btn-tester-reload", "plugin.urmail_mcp.ui.tester_reload");
+        setText("tester-kind-label", "plugin.urmail_mcp.ui.tester_kind");
+        setText("tester-item-label", "plugin.urmail_mcp.ui.tester_item");
+        setText("tester-uri-label", "plugin.urmail_mcp.ui.tester_uri");
+        setText("tester-args-label", "plugin.urmail_mcp.ui.tester_args");
+        setText("btn-tester-example", "plugin.urmail_mcp.ui.tester_fill_example");
+        setText("btn-tester-format", "plugin.urmail_mcp.ui.tester_format");
+        setText("btn-tester-run", "plugin.urmail_mcp.ui.tester_run");
+        setText("tester-result-title", "plugin.urmail_mcp.ui.tester_result");
+        setText("btn-copy-result", "plugin.urmail_mcp.ui.tester_copy_result");
+        setText("btn-modal-cancel", "plugin.urmail_mcp.ui.modal_cancel");
+
+        const kindSelect = document.getElementById("tester-kind");
+        if (kindSelect && kindSelect.options.length >= 3) {
+          kindSelect.options[0].textContent = t("plugin.urmail_mcp.ui.tester_kind_tool");
+          kindSelect.options[1].textContent = t("plugin.urmail_mcp.ui.tester_kind_resource");
+          kindSelect.options[2].textContent = t("plugin.urmail_mcp.ui.tester_kind_prompt");
+        }
+      }
+
+      /* ===================== TAB NAVIGATION ===================== */
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+        const buttons = document.querySelectorAll(".main-tabs .tab");
+        buttons.forEach(function (btn) {
+          const active = btn.getAttribute("data-tab") === tabName;
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+          btn.setAttribute("tabindex", active ? "0" : "-1");
+        });
+        document.querySelectorAll(".tab-panel").forEach(function (panel) {
+          panel.hidden = panel.id !== "panel-" + tabName;
+        });
+
+        if (tabName === "confirmations") {
+          void loadConfirmations();
+        } else if (tabName === "policy") {
+          void loadPolicy();
+        } else if (tabName === "history-tester") {
+          if (state.activeSubpanel === "history") {
+            void loadHistory();
+          } else if (!state.catalogLoaded) {
+            void loadCatalog();
+          }
+        }
+        notifyResize();
+      }
+
+      /* ===================== MODAL DIALOG ===================== */
+      let lastFocusedBeforeModal = null;
+
+      function openModal(opts) {
+        lastFocusedBeforeModal = document.activeElement;
+        const backdrop = document.getElementById("modal-backdrop");
+        const titleEl = document.getElementById("modal-title");
+        const descEl = document.getElementById("modal-desc");
+        const detailsEl = document.getElementById("modal-details");
+        const checkWrap = document.getElementById("modal-check-wrap");
+        const checkbox = document.getElementById("modal-checkbox");
+        const checkText = document.getElementById("modal-check-text");
+        const confirmBtn = document.getElementById("btn-modal-confirm");
+
+        titleEl.textContent = opts.title || "";
+        descEl.textContent = opts.description || "";
+        detailsEl.replaceChildren();
+        if (Array.isArray(opts.details)) {
+          opts.details.forEach(function (node) {
+            if (node) detailsEl.appendChild(node);
+          });
+        }
+
+        const requireCheck = Boolean(opts.requireCheckbox);
+        checkWrap.hidden = !requireCheck;
+        checkbox.checked = false;
+        checkText.textContent = opts.checkboxLabel || "";
+        confirmBtn.textContent = opts.confirmLabel || t("plugin.urmail_mcp.ui.modal_approve_btn");
+        confirmBtn.disabled = requireCheck;
+        confirmBtn.className = opts.confirmClass || "danger";
+
+        state.modalHandler = opts.onConfirm || null;
+        backdrop.hidden = false;
+        if (requireCheck) {
+          checkbox.focus();
+        } else {
+          confirmBtn.focus();
+        }
+        notifyResize();
+      }
+
+      function closeModal() {
+        const backdrop = document.getElementById("modal-backdrop");
+        backdrop.hidden = true;
+        state.modalHandler = null;
+        if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+          lastFocusedBeforeModal.focus();
+        }
+        notifyResize();
+      }
+
+      /* ===================== TAB 1: CONNECT ===================== */
+      function buildSnippet(kind, info) {
+        const mcpUrl = (info && info.mcp_url) || "https://mail.example.com/mcp";
+        const siteBase = (info && info.site_base_url) || mcpUrl.replace(/\/mcp\/?$/, "");
+        const allowPat = !info || info.allow_pat !== false;
+
+        if (kind === "claude") {
+          const obj = {
+            mcpServers: {
+              urmail: {
+                command: "urmail-mcp-bridge",
+                args: ["--url", mcpUrl]
+              }
+            }
+          };
+          return {
+            filename: "claude_desktop_config.json",
+            code: JSON.stringify(obj, null, 2),
+            note: t("plugin.urmail_mcp.ui.snippet_note_claude")
+          };
+        }
+        if (kind === "cursor") {
+          const obj = {
+            mcpServers: {
+              urmail: {
+                url: mcpUrl
+              }
+            }
+          };
+          return {
+            filename: ".cursor/mcp.json",
+            code: JSON.stringify(obj, null, 2),
+            note: t("plugin.urmail_mcp.ui.snippet_note_cursor")
+          };
+        }
+        if (kind === "vscode") {
+          const obj = {
+            servers: {
+              urmail: {
+                type: "http",
+                url: mcpUrl
+              }
+            }
+          };
+          return {
+            filename: ".vscode/mcp.json",
+            code: JSON.stringify(obj, null, 2),
+            note: t("plugin.urmail_mcp.ui.snippet_note_vscode")
+          };
+        }
+
+        const bridgeObj = {
+          mcpServers: {
+            urmail: {
+              command: "urmail-mcp-bridge",
+              args: ["--url", mcpUrl],
+              env: allowPat
+                ? { URMAIL_MCP_TOKEN: "urp_replace_with_optional_pat" }
+                : {}
+            }
+          }
+        };
+        const loginCmd = "# 1) OAuth 2.1 PKCE login (recommended)\nurmail-mcp-bridge login --url " + siteBase + "\n\n# 2) Stdio MCP client config\n" + JSON.stringify(bridgeObj, null, 2);
+        return {
+          filename: "urmail-mcp-bridge (stdio)",
+          code: loginCmd,
+          note: t("plugin.urmail_mcp.ui.snippet_note_bridge")
+        };
+      }
+
+      function renderSnippet() {
+        const data = buildSnippet(state.activeSnippet, state.connectInfo);
+        document.getElementById("snippet-filename").textContent = data.filename;
+        document.getElementById("snippet-code").textContent = data.code;
+        document.getElementById("snippet-note").textContent = data.note;
+
+        document.querySelectorAll("#snippet-tabs .sub-tab").forEach(function (btn) {
+          const active = btn.getAttribute("data-snippet") === state.activeSnippet;
+          btn.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        notifyResize();
+      }
+
+      function renderConnectInfo() {
+        const info = state.connectInfo || {};
+        const mcpUrl = info.mcp_url || "—";
+        document.getElementById("connect-mcp-url").textContent = mcpUrl;
+        document.getElementById("connect-mailbox-val").textContent = info.mailbox_address || "—";
+
+        const hdrMailbox = document.getElementById("hdr-mailbox");
+        if (info.mailbox_address) {
+          hdrMailbox.textContent = info.mailbox_address;
+          hdrMailbox.hidden = false;
+        } else {
+          hdrMailbox.hidden = true;
+        }
+
+        const hdrTier = document.getElementById("hdr-tier");
+        if (info.effective_tier) {
+          hdrTier.textContent = tierLabel(info.effective_tier);
+          hdrTier.hidden = false;
+        } else {
+          hdrTier.hidden = true;
+        }
+
+        const patVal = document.getElementById("connect-pat-val");
+        const patHint = document.getElementById("connect-pat-hint");
+        patVal.replaceChildren();
+        const patPill = document.createElement("span");
+        if (info.allow_pat) {
+          patPill.className = "pill ok";
+          patPill.textContent = t("plugin.urmail_mcp.ui.pat_allowed");
+          patHint.textContent = t("plugin.urmail_mcp.ui.pat_hint_allowed") + " " + (info.pat_settings_path || "/workspace/settings");
+        } else {
+          patPill.className = "pill warn";
+          patPill.textContent = t("plugin.urmail_mcp.ui.pat_disabled");
+          patHint.textContent = t("plugin.urmail_mcp.ui.pat_hint_disabled");
+        }
+        patVal.appendChild(patPill);
+
+        const tierVal = document.getElementById("connect-tier-val");
+        tierVal.textContent = tierLabel(info.effective_tier || "balanced");
+        const floorHint = document.getElementById("connect-floor-hint");
+        floorHint.textContent = t("plugin.urmail_mcp.ui.admin_floor_prefix") + " " + tierLabel(info.admin_floor || "balanced");
+
+        const domainsEl = document.getElementById("connect-domains-list");
+        domainsEl.replaceChildren();
+        const enabled = info.enabled_domains || {};
+        DOMAIN_ORDER.forEach(function (key) {
+          const isOn = Boolean(enabled[key]);
+          const pill = document.createElement("span");
+          pill.className = isOn ? "pill ok" : "pill muted-pill";
+          pill.textContent = domainLabel(key) + " · " + (isOn ? t("plugin.urmail_mcp.ui.domain_on") : t("plugin.urmail_mcp.ui.domain_off"));
+          domainsEl.appendChild(pill);
+        });
+
+        renderSnippet();
+      }
+
+      async function loadConnectInfo() {
+        const info = await apiRpc("GET", "/connect-info");
+        state.connectInfo = info || {};
+        renderConnectInfo();
+      }
+
+      /* ===================== TAB 2: CONFIRMATIONS ===================== */
+      function updatePendingBadge(count) {
+        state.pendingCount = Number(count) || 0;
+        const badge = document.getElementById("pending-badge");
+        if (state.pendingCount > 0) {
+          badge.textContent = String(state.pendingCount);
+          badge.classList.remove("hidden");
+        } else {
+          badge.textContent = "0";
+          badge.classList.add("hidden");
+        }
+      }
+
+      function computeRemainingSeconds(expiresAt) {
+        if (!expiresAt) return 0;
+        const ms = new Date(expiresAt).getTime() - Date.now();
+        if (Number.isNaN(ms)) return 0;
+        return Math.max(0, Math.ceil(ms / 1000));
+      }
+
+      function formatCountdown(sec) {
+        if (sec <= 0) return t("plugin.urmail_mcp.ui.conf_expired");
+        const mins = Math.floor(sec / 60);
+        const rem = sec % 60;
+        return t("plugin.urmail_mcp.ui.conf_expires_in") + " " + String(mins).padStart(2, "0") + ":" + String(rem).padStart(2, "0");
+      }
+
+      function tickCountdowns() {
+        const nodes = document.querySelectorAll("[data-expires-at]");
+        nodes.forEach(function (node) {
+          const expiresAt = node.getAttribute("data-expires-at");
+          const sec = computeRemainingSeconds(expiresAt);
+          node.textContent = formatCountdown(sec);
+          if (sec <= 60) {
+            node.classList.add("expiring");
+          } else {
+            node.classList.remove("expiring");
+          }
+          if (sec <= 0) {
+            const card = node.closest(".confirm-item");
+            if (card) {
+              const approveBtn = card.querySelector("[data-approve-btn]");
+              if (approveBtn) approveBtn.disabled = true;
+            }
+          }
+        });
+      }
+
+      function renderConfirmations() {
+        const listEl = document.getElementById("conf-list");
+        listEl.replaceChildren();
+        const items = Array.isArray(state.confirmations) ? state.confirmations : [];
+        if (items.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          empty.textContent = t("plugin.urmail_mcp.ui.conf_empty");
+          listEl.appendChild(empty);
+          notifyResize();
+          return;
+        }
+
+        items.forEach(function (item) {
+          const card = document.createElement("div");
+          const remaining = computeRemainingSeconds(item.expires_at);
+          const isPending = String(item.status || "").toLowerCase() === "pending";
+          card.className = "confirm-item" + (isPending ? " urgent" : "");
+
+          const top = document.createElement("div");
+          top.className = "row-between";
+
+          const left = document.createElement("div");
+          left.className = "row";
+          const toolEl = document.createElement("strong");
+          toolEl.className = "mono";
+          toolEl.textContent = item.tool_name || "unknown";
+
+          const riskEl = document.createElement("span");
+          riskEl.className = riskPillClass(item.risk);
+          riskEl.textContent = item.risk || "high";
+
+          const authEl = document.createElement("span");
+          authEl.className = "pill info";
+          authEl.textContent = item.auth_type || "unknown";
+
+          const statusEl = document.createElement("span");
+          statusEl.className = statusPillClass(item.status);
+          statusEl.textContent = item.status || "pending";
+
+          left.append(toolEl, riskEl, authEl, statusEl);
+
+          const right = document.createElement("div");
+          right.className = "row";
+          if (isPending && item.expires_at) {
+            const cd = document.createElement("span");
+            cd.className = "countdown" + (remaining <= 60 ? " expiring" : "");
+            cd.setAttribute("data-expires-at", item.expires_at);
+            cd.textContent = formatCountdown(remaining);
+            right.appendChild(cd);
+          }
+
+          top.append(left, right);
+          card.appendChild(top);
+
+          const summaryRaw = sanitizeSummaryText(item.args_summary);
+          const isExpanded = state.expandedSummaries.has(item.id);
+          const isTruncated = summaryRaw.length > SUMMARY_TRUNCATE_LEN && !isExpanded;
+          const summaryEl = document.createElement("pre");
+          summaryEl.className = "confirm-summary";
+          summaryEl.textContent = isTruncated
+            ? summaryRaw.slice(0, SUMMARY_TRUNCATE_LEN) + "..."
+            : (summaryRaw || "{}");
+          card.appendChild(summaryEl);
+
+          if (summaryRaw.length > SUMMARY_TRUNCATE_LEN) {
+            const toggleWrap = document.createElement("div");
+            const toggleBtn = document.createElement("button");
+            toggleBtn.type = "button";
+            toggleBtn.className = "btn-sm";
+            toggleBtn.textContent = isExpanded
+              ? t("plugin.urmail_mcp.ui.conf_show_less")
+              : t("plugin.urmail_mcp.ui.conf_show_more");
+            toggleBtn.addEventListener("click", function () {
+              if (state.expandedSummaries.has(item.id)) {
+                state.expandedSummaries.delete(item.id);
+              } else {
+                state.expandedSummaries.add(item.id);
+              }
+              renderConfirmations();
+            });
+            toggleWrap.appendChild(toggleBtn);
+            card.appendChild(toggleWrap);
+          }
+
+          const footer = document.createElement("div");
+          footer.className = "row-between";
+
+          const createdEl = document.createElement("span");
+          createdEl.className = "muted";
+          createdEl.textContent = t("plugin.urmail_mcp.ui.conf_created") + " " + formatTime(item.created_at);
+          footer.appendChild(createdEl);
+
+          if (isPending) {
+            const actions = document.createElement("div");
+            actions.className = "row";
+
+            const denyBtn = document.createElement("button");
+            denyBtn.type = "button";
+            denyBtn.className = "btn-sm btn-danger-outline";
+            denyBtn.textContent = t("plugin.urmail_mcp.ui.conf_deny");
+            denyBtn.addEventListener("click", function () {
+              void handleDenyConfirmation(item, denyBtn);
+            });
+
+            const approveBtn = document.createElement("button");
+            approveBtn.type = "button";
+            approveBtn.className = "btn-sm primary";
+            approveBtn.setAttribute("data-approve-btn", "1");
+            approveBtn.textContent = t("plugin.urmail_mcp.ui.conf_approve");
+            approveBtn.disabled = remaining <= 0;
+            approveBtn.addEventListener("click", function () {
+              openApproveModal(item);
+            });
+
+            actions.append(denyBtn, approveBtn);
+            footer.appendChild(actions);
+          }
+
+          card.appendChild(footer);
+          listEl.appendChild(card);
+        });
+
+        notifyResize();
+      }
+
+      function openApproveModal(item) {
+        const metaRow = document.createElement("div");
+        metaRow.className = "row";
+        const toolBadge = document.createElement("span");
+        toolBadge.className = "pill mono";
+        toolBadge.textContent = item.tool_name || "";
+        const riskBadge = document.createElement("span");
+        riskBadge.className = riskPillClass(item.risk);
+        riskBadge.textContent = item.risk || "high";
+        const authBadge = document.createElement("span");
+        authBadge.className = "pill info";
+        authBadge.textContent = item.auth_type || "";
+        metaRow.append(toolBadge, riskBadge, authBadge);
+
+        const summaryPre = document.createElement("pre");
+        summaryPre.className = "confirm-summary";
+        summaryPre.textContent = sanitizeSummaryText(item.args_summary) || "{}";
+
+        openModal({
+          title: t("plugin.urmail_mcp.ui.modal_approve_title"),
+          description: t("plugin.urmail_mcp.ui.modal_approve_desc"),
+          details: [metaRow, summaryPre],
+          requireCheckbox: true,
+          checkboxLabel: t("plugin.urmail_mcp.ui.modal_approve_check"),
+          confirmLabel: t("plugin.urmail_mcp.ui.modal_approve_btn"),
+          confirmClass: "primary",
+          onConfirm: async function () {
+            setStatusLine("conf-status", "", "");
+            try {
+              await apiRpc("POST", "/confirmations/" + encodeURIComponent(String(item.id)) + "/approve", {
+                version: item.version
+              });
+              closeModal();
+              setStatusLine("conf-status", t("plugin.urmail_mcp.ui.conf_approved_msg"), "ok");
+              if (bridge) bridge.notify("success", "plugin.urmail_mcp.ui.conf_approved_msg").catch(function () {});
+              await loadConfirmations();
+            } catch (err) {
+              closeModal();
+              setStatusLine("conf-status", err && err.message ? err.message : String(err), "error");
+              await loadConfirmations().catch(function () {});
+            }
+          }
+        });
+      }
+
+      async function handleDenyConfirmation(item, btn) {
+        btn.disabled = true;
+        setStatusLine("conf-status", "", "");
+        try {
+          await apiRpc("POST", "/confirmations/" + encodeURIComponent(String(item.id)) + "/deny", {
+            version: item.version
+          });
+          setStatusLine("conf-status", t("plugin.urmail_mcp.ui.conf_denied_msg"), "ok");
+          if (bridge) bridge.notify("info", "plugin.urmail_mcp.ui.conf_denied_msg").catch(function () {});
+          await loadConfirmations();
+        } catch (err) {
+          btn.disabled = false;
+          setStatusLine("conf-status", err && err.message ? err.message : String(err), "error");
+          await loadConfirmations().catch(function () {});
+        }
+      }
+
+      async function loadConfirmations() {
+        const res = await apiRpc("GET", "/confirmations");
+        state.confirmations = (res && Array.isArray(res.items)) ? res.items : [];
+        const pendingCount = (res && typeof res.pending_count === "number")
+          ? res.pending_count
+          : state.confirmations.filter(function (i) { return i.status === "pending"; }).length;
+        updatePendingBadge(pendingCount);
+        renderConfirmations();
+      }
+
+      /* ===================== TAB 3: POLICY ===================== */
+      function normalizeTier(tier) {
+        if (TIER_RANK[tier]) return tier;
+        return "balanced";
+      }
+
+      function clonePolicyDraft(policy) {
+        const floor = (policy && policy.admin_floor) || {};
+        const pref = (policy && policy.member_pref) || {};
+        const eff = (policy && policy.effective) || {};
+        const floorDomains = floor.enabled_domains || {};
+        const prefDomains = pref.enabled_domains || eff.enabled_domains || {};
+        const domains = {};
+        DOMAIN_ORDER.forEach(function (d) {
+          const adminOn = floorDomains[d] !== false;
+          domains[d] = adminOn ? (prefDomains[d] !== false) : false;
+        });
+        const floorTier = normalizeTier(floor.tier);
+        const prefTier = normalizeTier(pref.tier || eff.tier || floorTier);
+        const effectiveTier = TIER_RANK[prefTier] >= TIER_RANK[floorTier] ? prefTier : floorTier;
+        return {
+          tier: effectiveTier,
+          enabled_domains: domains
+        };
+      }
+
+      function renderPolicy() {
+        const pol = state.policy;
+        if (!pol) return;
+        const floor = pol.admin_floor || {};
+        const draft = state.policyDraft || clonePolicyDraft(pol);
+        state.policyDraft = draft;
+
+        const floorSummary = document.getElementById("pol-floor-summary");
+        floorSummary.replaceChildren();
+
+        const tiles = [
+          {
+            label: t("plugin.urmail_mcp.ui.admin_floor_prefix").replace(/[:：]$/, ""),
+            value: tierLabel(normalizeTier(floor.tier)),
+            pillClass: "pill info"
+          },
+          {
+            label: t("plugin.urmail_mcp.ui.pol_forbid_send"),
+            value: floor.forbid_direct_send ? t("plugin.urmail_mcp.ui.pol_blocked") : t("plugin.urmail_mcp.ui.pol_permitted"),
+            pillClass: floor.forbid_direct_send ? "pill danger" : "pill ok"
+          },
+          {
+            label: t("plugin.urmail_mcp.ui.pol_forbid_delete"),
+            value: floor.forbid_permanent_delete ? t("plugin.urmail_mcp.ui.pol_blocked") : t("plugin.urmail_mcp.ui.pol_permitted"),
+            pillClass: floor.forbid_permanent_delete ? "pill danger" : "pill ok"
+          },
+          {
+            label: t("plugin.urmail_mcp.ui.pat_status_label"),
+            value: floor.allow_pat !== false ? t("plugin.urmail_mcp.ui.pat_allowed") : t("plugin.urmail_mcp.ui.pat_disabled"),
+            pillClass: floor.allow_pat !== false ? "pill ok" : "pill warn"
+          }
+        ];
+
+        tiles.forEach(function (tile) {
+          const box = document.createElement("div");
+          box.className = "info-tile";
+          const lbl = document.createElement("div");
+          lbl.className = "info-tile-label";
+          lbl.textContent = tile.label;
+          const val = document.createElement("div");
+          val.className = "info-tile-value";
+          const badge = document.createElement("span");
+          badge.className = tile.pillClass;
+          badge.textContent = tile.value;
+          val.appendChild(badge);
+          box.append(lbl, val);
+          floorSummary.appendChild(box);
+        });
+
+        // Tier Radio Grid
+        const floorRank = TIER_RANK[normalizeTier(floor.tier)] || 1;
+        const tierGrid = document.getElementById("pol-tier-grid");
+        tierGrid.replaceChildren();
+        TIER_ORDER.forEach(function (tierKey) {
+          const locked = TIER_RANK[tierKey] < floorRank;
+          const selected = draft.tier === tierKey;
+
+          const label = document.createElement("label");
+          label.className = "tier-option" + (selected ? " selected" : "") + (locked ? " locked" : "");
+
+          const radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "mcp-policy-tier";
+          radio.value = tierKey;
+          radio.checked = selected;
+          radio.disabled = locked;
+          radio.addEventListener("change", function () {
+            if (!locked) {
+              state.policyDraft.tier = tierKey;
+              renderPolicy();
+            }
+          });
+
+          const content = document.createElement("div");
+          const title = document.createElement("div");
+          title.className = "tier-title";
+          title.appendChild(document.createTextNode(tierLabel(tierKey)));
+          if (locked) {
+            const lockPill = document.createElement("span");
+            lockPill.className = "pill warn";
+            lockPill.textContent = t("plugin.urmail_mcp.ui.pol_locked_admin");
+            title.appendChild(lockPill);
+          }
+
+          const desc = document.createElement("div");
+          desc.className = "tier-desc";
+          desc.textContent = t("plugin.urmail_mcp.ui.tier_" + tierKey + "_desc");
+
+          content.append(title, desc);
+          label.append(radio, content);
+          tierGrid.appendChild(label);
+        });
+
+        // Domain Toggles
+        const floorDomains = floor.enabled_domains || {};
+        const domainGrid = document.getElementById("pol-domains-grid");
+        domainGrid.replaceChildren();
+        DOMAIN_ORDER.forEach(function (domainKey) {
+          const adminDisabled = floorDomains[domainKey] === false;
+          const checked = !adminDisabled && draft.enabled_domains[domainKey] !== false;
+
+          const label = document.createElement("label");
+          label.className = "domain-toggle" + (adminDisabled ? " locked" : "");
+
+          const left = document.createElement("span");
+          left.className = "domain-toggle-left";
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = checked;
+          cb.disabled = adminDisabled;
+          cb.addEventListener("change", function () {
+            if (!adminDisabled) {
+              state.policyDraft.enabled_domains[domainKey] = cb.checked;
+              renderPolicy();
+            }
+          });
+
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = domainLabel(domainKey);
+
+          left.append(cb, nameSpan);
+
+          const tag = document.createElement("span");
+          if (adminDisabled) {
+            tag.className = "pill warn";
+            tag.textContent = t("plugin.urmail_mcp.ui.pol_disabled_admin");
+          } else {
+            tag.className = checked ? "pill ok" : "pill";
+            tag.textContent = checked ? t("plugin.urmail_mcp.ui.domain_on") : t("plugin.urmail_mcp.ui.domain_off");
+          }
+
+          label.append(left, tag);
+          domainGrid.appendChild(label);
+        });
+
+        notifyResize();
+      }
+
+      async function loadPolicy() {
+        const res = await apiRpc("GET", "/policy");
+        state.policy = res || {};
+        state.policyDraft = clonePolicyDraft(state.policy);
+        renderPolicy();
+      }
+
+      async function savePolicy() {
+        if (!state.policyDraft) return;
+        const saveBtn = document.getElementById("btn-pol-save");
+        saveBtn.disabled = true;
+        setStatusLine("pol-status", t("plugin.urmail_mcp.ui.pol_saving"), "");
+        try {
+          const updated = await apiRpc("PUT", "/policy", {
+            tier: state.policyDraft.tier,
+            enabled_domains: state.policyDraft.enabled_domains
+          });
+          state.policy = updated || state.policy;
+          state.policyDraft = clonePolicyDraft(state.policy);
+          renderPolicy();
+          setStatusLine("pol-status", t("plugin.urmail_mcp.ui.pol_saved"), "ok");
+          if (bridge) bridge.notify("success", "plugin.urmail_mcp.ui.pol_saved").catch(function () {});
+          void loadConnectInfo().catch(function () {});
+          state.catalogLoaded = false;
+        } catch (err) {
+          setStatusLine("pol-status", err && err.message ? err.message : String(err), "error");
+        } finally {
+          saveBtn.disabled = false;
+        }
+      }
+
+      /* ===================== TAB 4A: HISTORY ===================== */
+      function renderHistory() {
+        const tbody = document.getElementById("hist-tbody");
+        tbody.replaceChildren();
+        const items = Array.isArray(state.historyItems) ? state.historyItems : [];
+        if (items.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 9;
+          td.className = "muted";
+          td.style.textAlign = "center";
+          td.style.padding = "20px";
+          td.textContent = t("plugin.urmail_mcp.ui.hist_empty");
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        } else {
+          items.forEach(function (row) {
+            const tr = document.createElement("tr");
+
+            const tdTime = document.createElement("td");
+            tdTime.className = "muted mono";
+            tdTime.textContent = formatTime(row.ts);
+
+            const tdTool = document.createElement("td");
+            tdTool.className = "mono";
+            tdTool.textContent = row.tool_name || "—";
+
+            const tdKind = document.createElement("td");
+            tdKind.textContent = row.kind || "tool";
+
+            const tdRisk = document.createElement("td");
+            const riskPill = document.createElement("span");
+            riskPill.className = riskPillClass(row.risk);
+            riskPill.textContent = row.risk || "—";
+            tdRisk.appendChild(riskPill);
+
+            const tdStatus = document.createElement("td");
+            const stPill = document.createElement("span");
+            stPill.className = statusPillClass(row.status);
+            stPill.textContent = row.status || "—";
+            tdStatus.appendChild(stPill);
+
+            const tdLat = document.createElement("td");
+            tdLat.className = "mono";
+            tdLat.textContent = (typeof row.latency_ms === "number") ? (row.latency_ms + " ms") : "—";
+
+            const tdAuth = document.createElement("td");
+            tdAuth.textContent = row.auth_type || "—";
+
+            const tdSrc = document.createElement("td");
+            const srcPill = document.createElement("span");
+            srcPill.className = row.source === "tester" ? "pill info" : "pill";
+            srcPill.textContent = row.source || "mcp";
+            tdSrc.appendChild(srcPill);
+
+            const tdErr = document.createElement("td");
+            tdErr.className = "mono muted";
+            tdErr.textContent = row.error_code || "—";
+
+            tr.append(tdTime, tdTool, tdKind, tdRisk, tdStatus, tdLat, tdAuth, tdSrc, tdErr);
+            tbody.appendChild(tr);
+          });
+        }
+
+        const total = Number(state.historyTotal) || 0;
+        const start = total === 0 ? 0 : state.historyOffset + 1;
+        const end = Math.min(total, state.historyOffset + items.length);
+        document.getElementById("hist-page-info").textContent = start + "–" + end + " / " + total;
+        document.getElementById("btn-hist-prev").disabled = state.historyOffset <= 0;
+        document.getElementById("btn-hist-next").disabled = state.historyOffset + HISTORY_LIMIT >= total;
+        notifyResize();
+      }
+
+      async function loadHistory() {
+        setStatusLine("hist-status", "", "");
+        const params = new URLSearchParams();
+        params.set("limit", String(HISTORY_LIMIT));
+        params.set("offset", String(state.historyOffset));
+        params.set("status", state.historyStatusFilter || "");
+        params.set("tool", state.historyToolFilter || "");
+        try {
+          const res = await apiRpc("GET", "/history?" + params.toString());
+          state.historyItems = (res && Array.isArray(res.items)) ? res.items : [];
+          state.historyTotal = (res && typeof res.total === "number") ? res.total : state.historyItems.length;
+          renderHistory();
+        } catch (err) {
+          setStatusLine("hist-status", err && err.message ? err.message : String(err), "error");
+        }
+      }
+
+      function confirmClearHistory() {
+        openModal({
+          title: t("plugin.urmail_mcp.ui.hist_clear_title"),
+          description: t("plugin.urmail_mcp.ui.hist_clear_desc"),
+          details: [],
+          requireCheckbox: false,
+          confirmLabel: t("plugin.urmail_mcp.ui.hist_clear_confirm"),
+          confirmClass: "danger",
+          onConfirm: async function () {
+            try {
+              await apiRpc("DELETE", "/history");
+              closeModal();
+              state.historyOffset = 0;
+              setStatusLine("hist-status", t("plugin.urmail_mcp.ui.hist_cleared"), "ok");
+              await loadHistory();
+            } catch (err) {
+              closeModal();
+              setStatusLine("hist-status", err && err.message ? err.message : String(err), "error");
+            }
+          }
+        });
+      }
+
+      /* ===================== TAB 4B: TESTER ===================== */
+      function currentCatalogList(kind) {
+        if (kind === "resource") return state.catalog.resources || [];
+        if (kind === "prompt") return state.catalog.prompts || [];
+        return state.catalog.tools || [];
+      }
+
+      function selectedCatalogItem() {
+        const kind = document.getElementById("tester-kind").value;
+        const sel = document.getElementById("tester-item");
+        const idx = Number(sel.value);
+        const list = currentCatalogList(kind);
+        if (!Number.isInteger(idx) || idx < 0 || idx >= list.length) return null;
+        return list[idx];
+      }
+
+      function generateExampleFromSchema(schema) {
+        if (!schema || typeof schema !== "object") return {};
+        const props = schema.properties;
+        if (!props || typeof props !== "object") return {};
+        const out = {};
+        Object.keys(props).forEach(function (k) {
+          const prop = props[k] || {};
+          if (prop.default !== undefined) {
+            out[k] = prop.default;
+          } else if (Array.isArray(prop.enum) && prop.enum.length > 0) {
+            out[k] = prop.enum[0];
+          } else if (prop.type === "string") {
+            out[k] = "";
+          } else if (prop.type === "number" || prop.type === "integer") {
+            out[k] = 0;
+          } else if (prop.type === "boolean") {
+            out[k] = false;
+          } else if (prop.type === "array") {
+            out[k] = [];
+          } else if (prop.type === "object") {
+            out[k] = {};
+          }
+        });
+        return out;
+      }
+
+      function generateExampleForPrompt(prompt) {
+        const out = {};
+        if (prompt && Array.isArray(prompt.arguments)) {
+          prompt.arguments.forEach(function (arg) {
+            if (arg && arg.name) out[arg.name] = "";
+          });
+        }
+        return out;
+      }
+
+      function populateTesterItems() {
+        const kind = document.getElementById("tester-kind").value;
+        const sel = document.getElementById("tester-item");
+        const list = currentCatalogList(kind);
+        sel.replaceChildren();
+        if (list.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "-1";
+          opt.textContent = t("plugin.urmail_mcp.ui.tester_no_items");
+          sel.appendChild(opt);
+        } else {
+          list.forEach(function (item, idx) {
+            const opt = document.createElement("option");
+            opt.value = String(idx);
+            if (kind === "resource") {
+              opt.textContent = (item.name ? item.name + " — " : "") + (item.uri || "");
+            } else {
+              opt.textContent = item.name || ("#" + idx);
+            }
+            sel.appendChild(opt);
+          });
+        }
+        renderSelectedTesterItem();
+      }
+
+      function renderSelectedTesterItem() {
+        const kind = document.getElementById("tester-kind").value;
+        const item = selectedCatalogItem();
+        const metaEl = document.getElementById("tester-meta");
+        const uriWrap = document.getElementById("tester-uri-wrap");
+        const uriInput = document.getElementById("tester-uri");
+        const schemaWrap = document.getElementById("tester-schema-wrap");
+        const schemaTitle = document.getElementById("tester-schema-title");
+        const schemaPre = document.getElementById("tester-schema-pre");
+        const argsWrap = document.getElementById("tester-args-wrap");
+        const argsEditor = document.getElementById("tester-args");
+        const runBtn = document.getElementById("btn-tester-run");
+
+        metaEl.replaceChildren();
+        if (!item) {
+          metaEl.hidden = true;
+          uriWrap.hidden = true;
+          schemaWrap.hidden = true;
+          argsWrap.hidden = true;
+          runBtn.disabled = true;
+          notifyResize();
+          return;
+        }
+
+        runBtn.disabled = false;
+        metaEl.hidden = false;
+        metaEl.className = "notice-banner";
+
+        const badgeRow = document.createElement("div");
+        badgeRow.className = "row";
+        badgeRow.style.marginBottom = item.description ? "6px" : "0";
+
+        const nameStrong = document.createElement("strong");
+        nameStrong.className = "mono";
+        nameStrong.textContent = kind === "resource" ? (item.uri || item.name || "") : (item.name || "");
+        badgeRow.appendChild(nameStrong);
+
+        if (kind === "tool") {
+          if (item.domain) {
+            const domPill = document.createElement("span");
+            domPill.className = "pill info";
+            domPill.textContent = domainLabel(item.domain);
+            badgeRow.appendChild(domPill);
+          }
+          if (item.risk) {
+            const rPill = document.createElement("span");
+            rPill.className = riskPillClass(item.risk);
+            rPill.textContent = item.risk;
+            badgeRow.appendChild(rPill);
+          }
+        } else if (kind === "resource" && item.mime_type) {
+          const mimePill = document.createElement("span");
+          mimePill.className = "pill mono";
+          mimePill.textContent = item.mime_type;
+          badgeRow.appendChild(mimePill);
+        }
+
+        metaEl.appendChild(badgeRow);
+        if (item.description) {
+          const descDiv = document.createElement("div");
+          descDiv.className = "muted";
+          descDiv.textContent = item.description;
+          metaEl.appendChild(descDiv);
+        }
+
+        if (kind === "resource") {
+          uriWrap.hidden = false;
+          uriInput.value = item.uri || "";
+          schemaWrap.hidden = true;
+          argsWrap.hidden = true;
+        } else if (kind === "tool") {
+          uriWrap.hidden = true;
+          argsWrap.hidden = false;
+          if (item.input_schema) {
+            schemaWrap.hidden = false;
+            schemaTitle.textContent = t("plugin.urmail_mcp.ui.tester_schema");
+            schemaPre.textContent = JSON.stringify(item.input_schema, null, 2);
+          } else {
+            schemaWrap.hidden = true;
+          }
+          argsEditor.value = JSON.stringify(generateExampleFromSchema(item.input_schema), null, 2);
+        } else {
+          uriWrap.hidden = true;
+          argsWrap.hidden = false;
+          if (Array.isArray(item.arguments) && item.arguments.length > 0) {
+            schemaWrap.hidden = false;
+            schemaTitle.textContent = t("plugin.urmail_mcp.ui.tester_prompt_args");
+            schemaPre.textContent = JSON.stringify(item.arguments, null, 2);
+          } else {
+            schemaWrap.hidden = true;
+          }
+          argsEditor.value = JSON.stringify(generateExampleForPrompt(item), null, 2);
+        }
+        notifyResize();
+      }
+
+      async function loadCatalog() {
+        setStatusLine("tester-status", "", "");
+        try {
+          const res = await apiRpc("GET", "/tester/catalog");
+          state.catalog = {
+            tools: (res && Array.isArray(res.tools)) ? res.tools : [],
+            resources: (res && Array.isArray(res.resources)) ? res.resources : [],
+            prompts: (res && Array.isArray(res.prompts)) ? res.prompts : []
+          };
+          state.catalogLoaded = true;
+          populateTesterItems();
+        } catch (err) {
+          setStatusLine("tester-status", err && err.message ? err.message : String(err), "error");
+        }
+      }
+
+      function isHighRiskTool(item) {
+        if (!item) return false;
+        const risk = String(item.risk || "").toLowerCase();
+        return risk === "destructive" || risk === "high" || risk === "critical";
+      }
+
+      function renderTesterResult(res) {
+        const wrap = document.getElementById("tester-result-wrap");
+        const pill = document.getElementById("tester-result-pill");
+        const lat = document.getElementById("tester-result-latency");
+        const pre = document.getElementById("tester-result-pre");
+
+        wrap.hidden = false;
+        const ok = Boolean(res && res.ok);
+        pill.className = ok ? "pill ok" : "pill danger";
+        pill.textContent = ok ? "OK" : "Error";
+        lat.textContent = (res && typeof res.latency_ms === "number") ? (res.latency_ms + " ms") : "";
+
+        const displayObj = ok ? (res.result !== undefined ? res.result : res) : { error: res ? res.error : "Unknown error", requires_confirmation: Boolean(res && res.requires_confirmation) };
+        const formatted = JSON.stringify(displayObj, null, 2);
+        state.lastTesterResultText = formatted;
+        pre.textContent = formatted;
+        notifyResize();
+      }
+
+      async function executeTesterInvoke(payload, skipPreConfirm) {
+        const runBtn = document.getElementById("btn-tester-run");
+        runBtn.disabled = true;
+        setStatusLine("tester-status", t("plugin.urmail_mcp.ui.tester_running"), "");
+        try {
+          const res = await apiRpc("POST", "/tester/invoke", payload);
+          if (res && res.requires_confirmation && !payload.confirmed_high_risk) {
+            runBtn.disabled = false;
+            setStatusLine("tester-status", "", "");
+            openTesterConfirmModal(payload);
+            return;
+          }
+          renderTesterResult(res);
+          setStatusLine("tester-status", "", "");
+          void loadHistory().catch(function () {});
+        } catch (err) {
+          setStatusLine("tester-status", err && err.message ? err.message : String(err), "error");
+        } finally {
+          runBtn.disabled = false;
+        }
+      }
+
+      function openTesterConfirmModal(payload) {
+        const metaRow = document.createElement("div");
+        metaRow.className = "row";
+        const nameBadge = document.createElement("span");
+        nameBadge.className = "pill mono";
+        nameBadge.textContent = payload.name || payload.uri || "";
+        const riskBadge = document.createElement("span");
+        riskBadge.className = "pill danger";
+        riskBadge.textContent = "high-risk";
+        metaRow.append(nameBadge, riskBadge);
+
+        const argsPre = document.createElement("pre");
+        argsPre.className = "confirm-summary";
+        argsPre.textContent = JSON.stringify(payload.arguments || {}, null, 2);
+
+        openModal({
+          title: t("plugin.urmail_mcp.ui.tester_confirm_title"),
+          description: t("plugin.urmail_mcp.ui.tester_confirm_desc"),
+          details: [metaRow, argsPre],
+          requireCheckbox: true,
+          checkboxLabel: t("plugin.urmail_mcp.ui.tester_confirm_check"),
+          confirmLabel: t("plugin.urmail_mcp.ui.tester_confirm_btn"),
+          confirmClass: "danger",
+          onConfirm: async function () {
+            closeModal();
+            await executeTesterInvoke(Object.assign({}, payload, { confirmed_high_risk: true }), true);
+          }
+        });
+      }
+
+      function handleTesterRunClick() {
+        const kind = document.getElementById("tester-kind").value;
+        const item = selectedCatalogItem();
+        if (!item) return;
+
+        let parsedArgs = {};
+        if (kind !== "resource") {
+          const raw = document.getElementById("tester-args").value.trim() || "{}";
+          try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+              setStatusLine("tester-status", t("plugin.urmail_mcp.ui.tester_invalid_json"), "error");
+              return;
+            }
+            parsedArgs = parsed;
+          } catch (_) {
+            setStatusLine("tester-status", t("plugin.urmail_mcp.ui.tester_invalid_json"), "error");
+            return;
+          }
+        }
+
+        const payload = {
+          kind: kind,
+          name: kind === "resource" ? (item.name || "") : (item.name || ""),
+          arguments: kind === "resource" ? {} : parsedArgs,
+          uri: kind === "resource" ? document.getElementById("tester-uri").value.trim() : "",
+          confirmed_high_risk: false
+        };
+
+        if (kind === "tool" && isHighRiskTool(item)) {
+          openTesterConfirmModal(payload);
+          return;
+        }
+        void executeTesterInvoke(payload, false);
+      }
+
+      /* ===================== EVENT WIRING ===================== */
+      function wireEvents() {
+        // Main tabs + keyboard navigation
+        const tabButtons = Array.prototype.slice.call(document.querySelectorAll(".main-tabs .tab"));
+        tabButtons.forEach(function (btn, idx) {
+          btn.addEventListener("click", function () {
+            switchTab(btn.getAttribute("data-tab"));
+          });
+          btn.addEventListener("keydown", function (e) {
+            if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+              e.preventDefault();
+              const nextIdx = e.key === "ArrowRight"
+                ? (idx + 1) % tabButtons.length
+                : (idx - 1 + tabButtons.length) % tabButtons.length;
+              tabButtons[nextIdx].focus();
+              switchTab(tabButtons[nextIdx].getAttribute("data-tab"));
+            }
+          });
+        });
+
+        // Header refresh
+        document.getElementById("btn-refresh-all").addEventListener("click", function () {
+          void refreshAll();
+        });
+
+        // Connect tab actions
+        document.getElementById("btn-copy-url").addEventListener("click", function (e) {
+          const url = state.connectInfo && state.connectInfo.mcp_url ? state.connectInfo.mcp_url : "";
+          if (url) copyText(url, e.currentTarget);
+        });
+
+        document.querySelectorAll("#snippet-tabs .sub-tab").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            state.activeSnippet = btn.getAttribute("data-snippet") || "claude";
+            renderSnippet();
+          });
+        });
+
+        document.getElementById("btn-copy-snippet").addEventListener("click", function (e) {
+          const data = buildSnippet(state.activeSnippet, state.connectInfo);
+          copyText(data.code, e.currentTarget);
+        });
+
+        // Confirmations tab actions
+        document.getElementById("btn-conf-refresh").addEventListener("click", function () {
+          setStatusLine("conf-status", "", "");
+          void loadConfirmations().catch(function (err) {
+            setStatusLine("conf-status", err && err.message ? err.message : String(err), "error");
+          });
+        });
+
+        // Policy tab actions
+        document.getElementById("btn-pol-reset").addEventListener("click", function () {
+          if (state.policy) {
+            state.policyDraft = clonePolicyDraft(state.policy);
+            renderPolicy();
+            setStatusLine("pol-status", "", "");
+          }
+        });
+        document.getElementById("btn-pol-save").addEventListener("click", function () {
+          void savePolicy();
+        });
+
+        // History / Tester subpanel switch
+        document.querySelectorAll(".segmented button").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const target = btn.getAttribute("data-subpanel");
+            state.activeSubpanel = target;
+            document.querySelectorAll(".segmented button").forEach(function (b) {
+              b.setAttribute("aria-selected", b === btn ? "true" : "false");
+            });
+            document.getElementById("subpanel-history").hidden = target !== "history";
+            document.getElementById("subpanel-tester").hidden = target !== "tester";
+            if (target === "history") {
+              void loadHistory();
+            } else if (!state.catalogLoaded) {
+              void loadCatalog();
+            }
+            notifyResize();
+          });
+        });
+
+        // History filters & pagination
+        document.getElementById("btn-hist-apply").addEventListener("click", function () {
+          state.historyStatusFilter = document.getElementById("hist-filter-status").value;
+          state.historyToolFilter = document.getElementById("hist-filter-tool").value.trim();
+          state.historyOffset = 0;
+          void loadHistory();
+        });
+        document.getElementById("hist-filter-tool").addEventListener("keydown", function (e) {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            document.getElementById("btn-hist-apply").click();
+          }
+        });
+        document.getElementById("btn-hist-prev").addEventListener("click", function () {
+          state.historyOffset = Math.max(0, state.historyOffset - HISTORY_LIMIT);
+          void loadHistory();
+        });
+        document.getElementById("btn-hist-next").addEventListener("click", function () {
+          state.historyOffset += HISTORY_LIMIT;
+          void loadHistory();
+        });
+        document.getElementById("btn-hist-clear").addEventListener("click", confirmClearHistory);
+
+        // Tester events
+        document.getElementById("tester-kind").addEventListener("change", populateTesterItems);
+        document.getElementById("tester-item").addEventListener("change", renderSelectedTesterItem);
+        document.getElementById("btn-tester-reload").addEventListener("click", function () {
+          void loadCatalog();
+        });
+        document.getElementById("btn-tester-example").addEventListener("click", function () {
+          const kind = document.getElementById("tester-kind").value;
+          const item = selectedCatalogItem();
+          if (!item) return;
+          if (kind === "tool") {
+            document.getElementById("tester-args").value = JSON.stringify(generateExampleFromSchema(item.input_schema), null, 2);
+          } else if (kind === "prompt") {
+            document.getElementById("tester-args").value = JSON.stringify(generateExampleForPrompt(item), null, 2);
+          }
+        });
+        document.getElementById("btn-tester-format").addEventListener("click", function () {
+          const editor = document.getElementById("tester-args");
+          try {
+            const parsed = JSON.parse(editor.value.trim() || "{}");
+            editor.value = JSON.stringify(parsed, null, 2);
+            setStatusLine("tester-status", "", "");
+          } catch (_) {
+            setStatusLine("tester-status", t("plugin.urmail_mcp.ui.tester_invalid_json"), "error");
+          }
+        });
+        document.getElementById("btn-tester-run").addEventListener("click", handleTesterRunClick);
+        document.getElementById("btn-copy-result").addEventListener("click", function (e) {
+          if (state.lastTesterResultText) {
+            copyText(state.lastTesterResultText, e.currentTarget);
+          }
+        });
+
+        // Modal events
+        document.getElementById("modal-checkbox").addEventListener("change", function (e) {
+          document.getElementById("btn-modal-confirm").disabled = !e.currentTarget.checked;
+        });
+        document.getElementById("btn-modal-cancel").addEventListener("click", closeModal);
+        document.getElementById("btn-modal-confirm").addEventListener("click", function () {
+          if (typeof state.modalHandler === "function") {
+            void state.modalHandler();
+          }
+        });
+        document.getElementById("modal-backdrop").addEventListener("click", function (e) {
+          if (e.target === e.currentTarget) closeModal();
+        });
+        document.addEventListener("keydown", function (e) {
+          const backdrop = document.getElementById("modal-backdrop");
+          if (e.key === "Escape" && backdrop && !backdrop.hidden) {
+            closeModal();
+          }
+        });
+      }
+
+      async function refreshAll() {
+        setStatusLine("global-status", "", "");
+        const tasks = [
+          loadConnectInfo(),
+          loadConfirmations()
+        ];
+        if (state.activeTab === "policy" || state.policy) {
+          tasks.push(loadPolicy());
+        }
+        if (state.activeTab === "history-tester") {
+          if (state.activeSubpanel === "history") {
+            tasks.push(loadHistory());
+          } else {
+            tasks.push(loadCatalog());
+          }
+        }
+        const results = await Promise.allSettled(tasks);
+        const rejected = results.find(function (r) { return r.status === "rejected"; });
+        if (rejected && rejected.reason) {
+          setStatusLine("global-status", rejected.reason.message || String(rejected.reason), "error");
+        }
+        notifyResize();
+      }
+
+      function startTimers() {
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        if (state.countdownTimer) clearInterval(state.countdownTimer);
+        state.pollTimer = setInterval(function () {
+          loadConfirmations().catch(function () {});
+        }, POLL_INTERVAL_MS);
+        state.countdownTimer = setInterval(tickCountdowns, 1000);
+      }
+
+      async function init() {
+        wireEvents();
+        const readyTimer = setTimeout(function () {
+          document.documentElement.classList.add("urmail-ui-ready");
+        }, 350);
+
+        try {
+          if (bridge) {
+            const locale = await bridge.getLocale().catch(function () { return "en"; });
+            state.locale = locale || "en";
+            document.documentElement.lang = state.locale;
+            await Promise.all([
+              bridge.syncThemeTokens().catch(function () {}),
+              bridge.loadTranslations(state.locale).catch(function () {})
+            ]);
+            bridge.onThemeChanged(function () {
+              notifyResize();
+            });
+          }
+        } finally {
+          clearTimeout(readyTimer);
+          applyStaticLabels();
+          document.documentElement.classList.add("urmail-ui-ready");
+          await refreshAll();
+          startTimers();
+          if (typeof ResizeObserver === "function") {
+            new ResizeObserver(function () { notifyResize(); }).observe(document.body);
+          }
+          notifyResize();
+        }
+      }
+
+      void init();
+    })();
+  </script>
+</body>
+</html>

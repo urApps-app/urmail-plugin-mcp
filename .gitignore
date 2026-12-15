@@ -1,0 +1,5 @@
+dist/
+*.wasm
+node_modules/
+.urmail-src/
+.DS_Store

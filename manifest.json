@@ -1,0 +1,426 @@
+{
+  "schema_version": 5,
+  "kind": "plugin",
+  "id": "urmail-mcp",
+  "name": "MCP Server",
+  "version": "1.0.0",
+  "icon": "assets/icon.svg",
+  "publisher": "urmail-official",
+  "description": "Official urMail Model Context Protocol (MCP 2025-03-26) server exposing member mail, calendar, contacts, directory, tasks, notes, and plugin tools with tiered browser confirmations.",
+  "i18n": {
+    "textdomain": "plugin:urmail-mcp",
+    "locales_dir": "i18n"
+  },
+  "license": "AGPL-3.0",
+  "compatibility": {
+    "host_abi": "^3.1.0",
+    "host_api": "^1.0.0",
+    "core_sdk": "^3.0.0",
+    "urmail_version": ">=2.9.0 <3.0.0",
+    "tested_up_to": "2.9.0",
+    "ui_contract": 2
+  },
+  "wasm": {
+    "memory_max_mb": 64,
+    "call_timeout_ms": 30000,
+    "tick_timeout_ms": 30000,
+    "max_instances": 8
+  },
+  "host_capabilities": [
+    "core:api@1",
+    "core:kv@1",
+    "core:mail@1",
+    "core:workspace@1",
+    "core:app_tools@1",
+    "core:collections@1"
+  ],
+  "account_linking": false,
+  "scopes": [
+    "mail:read",
+    "mail:write",
+    "mail:draft",
+    "mail:send",
+    "mail:delete",
+    "workspace.calendar:read",
+    "workspace.calendar:write",
+    "workspace.calendar:delete",
+    "workspace.contacts:read",
+    "workspace.contacts:write",
+    "workspace.contacts:delete",
+    "workspace.directory:read",
+    "workspace.tasks:read",
+    "workspace.tasks:write",
+    "workspace.tasks:delete",
+    "workspace.notes:read",
+    "workspace.notes:write",
+    "workspace.notes:delete",
+    "app_tools:call",
+    "collections:read",
+    "collections:write"
+  ],
+  "delegated_scopes": [
+    "mail:read",
+    "mail:write",
+    "mail:draft",
+    "mail:send",
+    "mail:delete",
+    "workspace.calendar:read",
+    "workspace.calendar:write",
+    "workspace.calendar:delete",
+    "workspace.contacts:read",
+    "workspace.contacts:write",
+    "workspace.contacts:delete",
+    "workspace.directory:read",
+    "workspace.tasks:read",
+    "workspace.tasks:write",
+    "workspace.tasks:delete",
+    "workspace.notes:read",
+    "workspace.notes:write",
+    "workspace.notes:delete",
+    "app_tools:call",
+    "collections:read",
+    "collections:write"
+  ],
+  "providers": {
+    "nav": [
+      {
+        "id": "mcp",
+        "label_key": "plugin.urmail_mcp.nav.title",
+        "page": "ui/app.html",
+        "icon": "plug"
+      }
+    ],
+    "ui_actions": [
+      {
+        "point": "settings.tabs",
+        "id": "mcp-settings",
+        "label_key": "plugin.urmail_mcp.nav.title",
+        "page": "ui/app.html"
+      }
+    ],
+    "ext": {
+      "mcp.server@1": [
+        {
+          "id": "mcp",
+          "protocol_versions": ["2025-03-26", "2024-11-05"],
+          "timeout_ms": 30000
+        }
+      ]
+    }
+  },
+  "collections": [
+    {
+      "name": "confirmations",
+      "schema_version": 1,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "confirmation_id",
+          "tool_name",
+          "risk",
+          "args_sha256",
+          "status",
+          "auth_type",
+          "created_at",
+          "expires_at"
+        ],
+        "properties": {
+          "confirmation_id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "tool_name": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "risk": {
+            "type": "string",
+            "enum": ["read", "write", "destructive"],
+            "maxLength": 32
+          },
+          "args_sha256": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "args_summary": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "denied", "executed"],
+            "maxLength": 32
+          },
+          "auth_type": {
+            "type": "string",
+            "enum": ["oauth", "pat", "tester"],
+            "maxLength": 32
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "indexes": [
+        {
+          "name": "by_confirmation_id",
+          "fields": ["confirmation_id"],
+          "unique": true
+        },
+        {
+          "name": "by_status",
+          "fields": ["status"]
+        },
+        {
+          "name": "by_expires_at",
+          "fields": ["expires_at"]
+        }
+      ],
+      "visibility": ["owner"],
+      "retention": {
+        "soft_delete_days": 0
+      },
+      "quota": {
+        "max_records": 100000
+      }
+    },
+    {
+      "name": "call_history",
+      "schema_version": 1,
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ts",
+          "tool_name",
+          "kind",
+          "risk",
+          "status",
+          "latency_ms",
+          "auth_type",
+          "source"
+        ],
+        "properties": {
+          "ts": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tool_name": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["tool", "resource", "prompt"],
+            "maxLength": 32
+          },
+          "risk": {
+            "type": "string",
+            "enum": ["read", "write", "destructive"],
+            "maxLength": 32
+          },
+          "status": {
+            "type": "string",
+            "enum": ["ok", "error", "denied", "confirmation_required", "rate_limited"],
+            "maxLength": 32
+          },
+          "latency_ms": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600000
+          },
+          "auth_type": {
+            "type": "string",
+            "enum": ["oauth", "pat", "tester"],
+            "maxLength": 32
+          },
+          "source": {
+            "type": "string",
+            "enum": ["mcp", "tester"],
+            "maxLength": 32
+          },
+          "error_code": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "indexes": [
+        {
+          "name": "by_ts",
+          "fields": ["ts"]
+        },
+        {
+          "name": "by_status",
+          "fields": ["status"]
+        },
+        {
+          "name": "by_tool_name",
+          "fields": ["tool_name"]
+        }
+      ],
+      "visibility": ["owner"],
+      "retention": {
+        "soft_delete_days": 0
+      },
+      "quota": {
+        "max_records": 500000
+      }
+    }
+  ],
+  "ticks": [
+    {
+      "name": "cleanup_mcp_state",
+      "interval": "15m"
+    }
+  ],
+  "config_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "MCP Server Configuration",
+    "type": "object",
+    "additionalProperties": false,
+    "x-sections": [
+      {
+        "id": "domains",
+        "title": "Capability Domains",
+        "title_key": "plugin.urmail_mcp.section.domains",
+        "fields": [
+          "enable_mail",
+          "enable_calendar",
+          "enable_contacts",
+          "enable_tasks",
+          "enable_notes",
+          "enable_app_tools"
+        ]
+      },
+      {
+        "id": "security_policy",
+        "title": "Authentication & Safety Floor",
+        "title_key": "plugin.urmail_mcp.section.security_policy",
+        "fields": [
+          "allow_pat",
+          "min_confirm_tier",
+          "forbid_direct_send",
+          "forbid_permanent_delete"
+        ]
+      },
+      {
+        "id": "limits_retention",
+        "title": "Rate Limits & Retention",
+        "title_key": "plugin.urmail_mcp.section.limits_retention",
+        "fields": [
+          "rate_limit_per_min",
+          "send_limit_per_hour",
+          "confirm_ttl_minutes",
+          "history_max_per_mailbox"
+        ]
+      }
+    ],
+    "properties": {
+      "enable_mail": {
+        "type": "boolean",
+        "title": "Enable Mail Tools",
+        "title_key": "plugin.urmail_mcp.config.enable_mail",
+        "default": true
+      },
+      "enable_calendar": {
+        "type": "boolean",
+        "title": "Enable Calendar Tools",
+        "title_key": "plugin.urmail_mcp.config.enable_calendar",
+        "default": true
+      },
+      "enable_contacts": {
+        "type": "boolean",
+        "title": "Enable Contacts & Directory Tools",
+        "title_key": "plugin.urmail_mcp.config.enable_contacts",
+        "default": true
+      },
+      "enable_tasks": {
+        "type": "boolean",
+        "title": "Enable Task Tools",
+        "title_key": "plugin.urmail_mcp.config.enable_tasks",
+        "default": true
+      },
+      "enable_notes": {
+        "type": "boolean",
+        "title": "Enable Notes Tools",
+        "title_key": "plugin.urmail_mcp.config.enable_notes",
+        "default": true
+      },
+      "enable_app_tools": {
+        "type": "boolean",
+        "title": "Aggregate Plugin Tools (mcp.tool@1)",
+        "title_key": "plugin.urmail_mcp.config.enable_app_tools",
+        "default": true
+      },
+      "allow_pat": {
+        "type": "boolean",
+        "title": "Allow Personal Access Tokens (PAT)",
+        "title_key": "plugin.urmail_mcp.config.allow_pat",
+        "default": true
+      },
+      "min_confirm_tier": {
+        "type": "string",
+        "title": "Minimum Confirmation Tier",
+        "title_key": "plugin.urmail_mcp.config.min_confirm_tier",
+        "enum": ["balanced", "strict", "read_only"],
+        "x-enum-label-keys": {
+          "balanced": "plugin.urmail_mcp.tier.balanced",
+          "strict": "plugin.urmail_mcp.tier.strict",
+          "read_only": "plugin.urmail_mcp.tier.read_only"
+        },
+        "default": "balanced"
+      },
+      "forbid_direct_send": {
+        "type": "boolean",
+        "title": "Forbid Direct Sending (Drafts Only)",
+        "title_key": "plugin.urmail_mcp.config.forbid_direct_send",
+        "default": false
+      },
+      "forbid_permanent_delete": {
+        "type": "boolean",
+        "title": "Forbid Permanent Deletion",
+        "title_key": "plugin.urmail_mcp.config.forbid_permanent_delete",
+        "default": false
+      },
+      "rate_limit_per_min": {
+        "type": "integer",
+        "title": "Calls Per Minute (Per Mailbox)",
+        "title_key": "plugin.urmail_mcp.config.rate_limit_per_min",
+        "minimum": 1,
+        "maximum": 1200,
+        "default": 120
+      },
+      "send_limit_per_hour": {
+        "type": "integer",
+        "title": "Emails Sent Per Hour (Per Mailbox)",
+        "title_key": "plugin.urmail_mcp.config.send_limit_per_hour",
+        "minimum": 1,
+        "maximum": 500,
+        "default": 30
+      },
+      "confirm_ttl_minutes": {
+        "type": "integer",
+        "title": "Confirmation Expiration (Minutes)",
+        "title_key": "plugin.urmail_mcp.config.confirm_ttl_minutes",
+        "minimum": 1,
+        "maximum": 60,
+        "default": 10
+      },
+      "history_max_per_mailbox": {
+        "type": "integer",
+        "title": "Max History Entries Per Mailbox",
+        "title_key": "plugin.urmail_mcp.config.history_max_per_mailbox",
+        "minimum": 10,
+        "maximum": 2000,
+        "default": 200
+      }
+    }
+  }
+}

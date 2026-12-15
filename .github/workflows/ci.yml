@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+
+      - name: Build WASM
+        run: make build
+
+      - name: Vet WASM
+        run: GOOS=wasip1 GOARCH=wasm go vet ./...
+
+      - name: Run plugin tests
+        run: go test -count=1 -race -v ./...
+
+      - name: Test and build bridge CLI
+        working-directory: cmd/urmail-mcp-bridge
+        run: |
+          go vet ./...
+          go test -count=1 -race -v ./...
+          go build ./...
