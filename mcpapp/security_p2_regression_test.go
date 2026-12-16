@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -203,5 +204,124 @@ func TestLoadConfigKeepsLastGoodConfigOnFailure(t *testing.T) {
 	third := app.loadConfig(ctx)
 	if third.ForbidDirectSend {
 		t.Fatal("an explicit empty config must reset to defaults")
+	}
+}
+
+func TestPurgeAllDataOverHundredMailboxes(t *testing.T) {
+	plat := newMockPlatform()
+	app, err := NewWASMPlugin(plat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	const totalMailboxes = 135
+	for id := int64(1); id <= totalMailboxes; id++ {
+		if err := plat.KVPut(ctx, fmt.Sprintf("mcp:active_mb:%d", id), []byte("1"), 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := plat.KVPut(ctx, fmt.Sprintf("mcp:sess:s-%d", id), []byte("{}"), 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := plat.KVPut(ctx, fmt.Sprintf("mcp:policy:%d", id), []byte("{}"), 0); err != nil {
+			t.Fatal(err)
+		}
+		// Seed confirmation & call_history records across both early and >100 mailboxes.
+		if id == 1 || id == 50 || id == 100 || id == 120 || id == totalMailboxes {
+			cc := callContext{mailboxID: id, authType: "oauth", source: "mcp", useAppInitiated: true, bypassScopes: true}
+			var out any
+			if err := app.callHost(ctx, cc, CapCollections, "insert", map[string]any{
+				"collection": collectionConfirmations,
+				"data": map[string]any{
+					"confirmation_id": fmt.Sprintf("c-%d", id),
+					"tool_name":       "mail.send_message",
+					"risk":            "destructive",
+					"args_sha256":     "deadbeef",
+					"status":          "pending",
+					"auth_type":       "oauth",
+					"created_at":      "2026-12-16T00:00:00Z",
+					"expires_at":      "2026-12-16T01:00:00Z",
+				},
+			}, &out); err != nil {
+				t.Fatalf("seed confirmation for mailbox %d: %v", id, err)
+			}
+			if err := app.callHost(ctx, cc, CapCollections, "insert", map[string]any{
+				"collection": collectionCallHistory,
+				"data": map[string]any{
+					"ts":         "2026-12-16T00:00:00Z",
+					"tool_name":  "mail.list_folders",
+					"kind":       "tool",
+					"risk":       "read",
+					"status":     "ok",
+					"latency_ms": 5,
+					"auth_type":  "oauth",
+					"source":     "mcp",
+				},
+			}, &out); err != nil {
+				t.Fatalf("seed call_history for mailbox %d: %v", id, err)
+			}
+		}
+	}
+
+	if err := app.purgeAllData(ctx); err != nil {
+		t.Fatalf("purgeAllData returned unexpected error: %v", err)
+	}
+
+	plat.mu.Lock()
+	defer plat.mu.Unlock()
+	if len(plat.kv) != 0 {
+		t.Fatalf("expected all KV keys purged, %d remaining", len(plat.kv))
+	}
+	if got := len(plat.cols[collectionConfirmations]); got != 0 {
+		t.Fatalf("expected all confirmations purged, %d remaining", got)
+	}
+	if got := len(plat.cols[collectionCallHistory]); got != 0 {
+		t.Fatalf("expected all call_history purged, %d remaining", got)
+	}
+}
+
+type failingDeleteKVPlatform struct {
+	*mockPlatform
+	listCalls int
+}
+
+func (f *failingDeleteKVPlatform) KVList(ctx context.Context, prefix string, limit int) ([]string, error) {
+	f.mu.Lock()
+	f.listCalls++
+	f.mu.Unlock()
+	return f.mockPlatform.KVList(ctx, prefix, limit)
+}
+
+func (f *failingDeleteKVPlatform) KVDelete(_ context.Context, _ string) error {
+	return errors.New("kv delete failed")
+}
+
+func TestPurgeAllDataBreaksOnKVDeleteError(t *testing.T) {
+	plat := &failingDeleteKVPlatform{mockPlatform: newMockPlatform()}
+	app, err := NewWASMPlugin(plat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	// Seed >= 100 keys in both mcp:active_mb: and mcp:sess: so an unguarded
+	// loop would spin forever when KVDelete fails.
+	for i := 1; i <= 110; i++ {
+		if err := plat.KVPut(ctx, fmt.Sprintf("mcp:active_mb:%d", i), []byte("1"), 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := plat.KVPut(ctx, fmt.Sprintf("mcp:sess:s-%d", i), []byte("{}"), 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	err = app.purgeAllData(ctx)
+	if err == nil {
+		t.Fatal("expected purgeAllData to report KVDelete error")
+	}
+	// 1 list for mcp:active_mb: + 1 list per prefix in mcpKVPrefixes (6 prefixes) = 7 total.
+	wantMaxLists := 1 + len(mcpKVPrefixes)
+	if plat.listCalls != wantMaxLists {
+		t.Fatalf("KVList called %d times, want %d (must break immediately when deletedCount == 0)", plat.listCalls, wantMaxLists)
 	}
 }

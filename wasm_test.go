@@ -282,6 +282,9 @@ func TestManifestValid(t *testing.T) {
 	if !semverRE.MatchString(m.Version) {
 		t.Fatalf("version = %q, want MAJOR.MINOR.PATCH", m.Version)
 	}
+	if m.Version != "1.1.1" {
+		t.Fatalf("version = %q, want 1.1.1", m.Version)
+	}
 	if m.Publisher != "urmail-official" {
 		t.Fatalf("publisher = %q, want urmail-official", m.Publisher)
 	}

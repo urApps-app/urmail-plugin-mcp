@@ -13,7 +13,7 @@ import (
 
 const (
 	pluginID      = "urmail-mcp"
-	pluginVersion = "1.1.0"
+	pluginVersion = "1.1.1"
 
 	maxHTTPBodyB64 = 2 << 20 // 2 MiB base64 cap for iframe RPC
 )
@@ -170,7 +170,10 @@ func (p *WASMPlugin) purgeAllData(ctx context.Context) error {
 	var firstErr error
 
 	// Active mailboxes must be read before their tracking keys are deleted.
+	// Delete each tracking key as it is collected so paginated KVList drains
+	// cleanly when >= listLimit mailboxes exist.
 	var mailboxIDs []int64
+	seenMailbox := make(map[int64]struct{})
 	for {
 		keys, err := p.plat.KVList(ctx, "mcp:active_mb:", listLimit)
 		if err != nil {
@@ -179,12 +182,23 @@ func (p *WASMPlugin) purgeAllData(ctx context.Context) error {
 			}
 			break
 		}
+		deletedCount := 0
 		for _, k := range keys {
 			if id, parseErr := strconv.ParseInt(strings.TrimPrefix(k, "mcp:active_mb:"), 10, 64); parseErr == nil && id > 0 {
-				mailboxIDs = append(mailboxIDs, id)
+				if _, seen := seenMailbox[id]; !seen {
+					seenMailbox[id] = struct{}{}
+					mailboxIDs = append(mailboxIDs, id)
+				}
+			}
+			if err := p.plat.KVDelete(ctx, k); err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+			} else {
+				deletedCount++
 			}
 		}
-		if len(keys) < listLimit {
+		if len(keys) < listLimit || deletedCount == 0 {
 			break
 		}
 	}
@@ -198,12 +212,17 @@ func (p *WASMPlugin) purgeAllData(ctx context.Context) error {
 				}
 				break
 			}
+			deletedCount := 0
 			for _, k := range keys {
-				if err := p.plat.KVDelete(ctx, k); err != nil && firstErr == nil {
-					firstErr = err
+				if err := p.plat.KVDelete(ctx, k); err != nil {
+					if firstErr == nil {
+						firstErr = err
+					}
+				} else {
+					deletedCount++
 				}
 			}
-			if len(keys) < listLimit {
+			if len(keys) < listLimit || deletedCount == 0 {
 				break
 			}
 		}
