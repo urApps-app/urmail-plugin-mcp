@@ -203,7 +203,9 @@ func (p *WASMPlugin) ReadResource(ctx context.Context, cc callContext, pol Effec
 		}, &out); err != nil {
 			return nil, HostCallErrorCode(err), err
 		}
-		return resourceJSONContent(uri, out), "", nil
+		// Task titles/descriptions from shared scopes are untrusted and must be
+		// sanitized and wrapped like the calendar resource (F-5b727fc41b).
+		return resourceJSONContent(uri, WrapUntrustedPayload(sanitizeWorkspaceItems(out))), "", nil
 
 	case strings.HasPrefix(uri, "urmail://notes/"):
 		if !pol.EnabledDomains.Notes || !hasAnyScope(cc, "notes:read") {

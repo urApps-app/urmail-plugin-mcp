@@ -155,6 +155,12 @@ func (p *WASMPlugin) allowCallRateLimit(ctx context.Context, mailboxID int64, li
 	}
 	minBucket := p.plat.NowUnix() / 60
 	key := fmt.Sprintf("mcp:rl_min:%d:%d", mailboxID, minBucket)
+	// Serialize the read-modify-write per key within this instance so that
+	// concurrent calls cannot all pass on the same count. Cross-instance
+	// serialization needs a host-level atomic increment primitive
+	// (F-775a9e7c01).
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	var count int
 	if raw, ok, err := p.plat.KVGet(ctx, key); err == nil && ok {
 		if n, parseErr := strconv.Atoi(strings.TrimSpace(string(raw))); parseErr == nil {

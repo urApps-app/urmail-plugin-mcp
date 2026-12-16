@@ -581,7 +581,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if int64Arg(args, "id") <= 0 || int64Arg(args, "version") <= 0 {
 			return toolErr("INVALID_PARAMS", "id and version are required")
 		}
-		if pol.Tier == TierStrict && !skipConfirm {
+		// Destructive deletes require browser confirmation in every tier
+		// (F-23c672b1e2).
+		if !skipConfirm {
 			if out, handled := p.enforceConfirmation(ctx, cc, cfg, name, RiskDestructive, args); handled {
 				return out
 			}
@@ -604,7 +606,8 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		}, &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		// Synced/imported contact text is untrusted (X-898795b0a1).
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceItems(out))}
 
 	case "contacts.search":
 		q := stringArg(args, "query")
@@ -618,7 +621,7 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		}, &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceItems(out))}
 
 	case "contacts.get":
 		if int64Arg(args, "id") <= 0 {
@@ -628,7 +631,7 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if err := p.callHost(ctx, cc, CapWorkspace, "contacts.get", map[string]any{"id": int64Arg(args, "id")}, &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceRecord(out))}
 
 	case "contacts.create":
 		var out map[string]any
@@ -651,7 +654,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if int64Arg(args, "id") <= 0 || int64Arg(args, "version") <= 0 {
 			return toolErr("INVALID_PARAMS", "id and version are required")
 		}
-		if pol.Tier == TierStrict && !skipConfirm {
+		// Destructive deletes require browser confirmation in every tier
+		// (F-23c672b1e2).
+		if !skipConfirm {
 			if out, handled := p.enforceConfirmation(ctx, cc, cfg, name, RiskDestructive, args); handled {
 				return out
 			}
@@ -682,7 +687,8 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if err := p.callHost(ctx, cc, CapWorkspace, "directory.people.list", req, &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		// Other members' profile fields are untrusted (X-e4b12a87fe).
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceItems(out))}
 
 	case "directory.get_member":
 		mb := int64Arg(args, "mailbox_id")
@@ -695,7 +701,7 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		}, &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceRecord(out))}
 
 	// --- Tasks ---
 	case "tasks.list_projects":
@@ -734,7 +740,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if err := p.callHost(ctx, cc, CapWorkspace, "tasks.list", stripConfirmationKey(args), &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		// Task titles/descriptions from shared scopes are untrusted
+		// (X-e2f50390d1).
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceItems(out))}
 
 	case "tasks.get":
 		if int64Arg(args, "id") <= 0 {
@@ -744,7 +752,7 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if err := p.callHost(ctx, cc, CapWorkspace, "tasks.get", map[string]any{"id": int64Arg(args, "id")}, &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceRecord(out))}
 
 	case "tasks.create":
 		if stringArg(args, "title") == "" {
@@ -770,7 +778,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if int64Arg(args, "id") <= 0 {
 			return toolErr("INVALID_PARAMS", "id must be a positive integer")
 		}
-		if pol.Tier == TierStrict && !skipConfirm {
+		// Destructive deletes require browser confirmation in every tier
+		// (F-23c672b1e2).
+		if !skipConfirm {
 			if out, handled := p.enforceConfirmation(ctx, cc, cfg, name, RiskDestructive, args); handled {
 				return out
 			}
@@ -802,7 +812,8 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		}, &out); err != nil {
 			return toolHostErr(err)
 		}
-		return ToolOutcome{Payload: out}
+		// Shared-space note titles are untrusted (X-165fc8e900).
+		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceItems(out))}
 
 	case "notes.search":
 		q := strings.ToLower(stringArg(args, "query"))
@@ -853,7 +864,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 				break
 			}
 		}
-		return ToolOutcome{Payload: map[string]any{"items": matches, "total": len(matches)}}
+		// Shared-space note titles are untrusted and must be sanitized and
+		// wrapped like notes.list (F-1f27b39318).
+		return ToolOutcome{Payload: WrapUntrustedPayload(map[string]any{"items": matches, "total": len(matches)})}
 
 	case "notes.get":
 		if int64Arg(args, "id") <= 0 {
@@ -900,7 +913,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		if int64Arg(args, "id") <= 0 {
 			return toolErr("INVALID_PARAMS", "id must be a positive integer")
 		}
-		if pol.Tier == TierStrict && !skipConfirm {
+		// Destructive deletes require browser confirmation in every tier
+		// (F-23c672b1e2).
+		if !skipConfirm {
 			if out, handled := p.enforceConfirmation(ctx, cc, cfg, name, RiskDestructive, args); handled {
 				return out
 			}
@@ -930,45 +945,54 @@ func (p *WASMPlugin) resolveDefaultNoteSpace(ctx context.Context, cc callContext
 	return resp.Items[0].ID, nil
 }
 
+// sanitizeUntrustedValue recursively sanitizes every string in a decoded JSON
+// value (maps, slices, nested structures) so response sanitizers cannot be
+// bypassed by an unexpected field name or nesting depth
+// (F-ad0bb445d5 / X-001e159975). Non-string scalars pass through untouched.
+func sanitizeUntrustedValue(v any, maxBytes int) any {
+	switch x := v.(type) {
+	case string:
+		clean, _ := SanitizeUntrustedText(x, maxBytes)
+		return clean
+	case []any:
+		out := make([]any, len(x))
+		for i, it := range x {
+			out[i] = sanitizeUntrustedValue(it, maxBytes)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, val := range x {
+			out[k] = sanitizeUntrustedValue(val, maxBytes)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+// sanitizeWorkspaceRecord sanitizes every text field of a host record (and
+// any nested values), not just a hard-coded key subset (F-ad0bb445d5).
 func sanitizeWorkspaceRecord(m map[string]any) map[string]any {
 	if m == nil {
 		return map[string]any{}
 	}
 	out := make(map[string]any, len(m))
 	for k, v := range m {
-		if k == "content_md" || k == "description" || k == "summary" || k == "title" || k == "note" {
-			if s, ok := v.(string); ok {
-				clean, _ := SanitizeUntrustedText(s, MaxUntrustedTextBytes)
-				out[k] = clean
-				continue
-			}
-		}
-		out[k] = v
+		out[k] = sanitizeUntrustedValue(v, MaxUntrustedTextBytes)
 	}
 	return out
 }
 
+// sanitizeWorkspaceItems sanitizes any array-valued field of a host response
+// (items, contacts, people, tasks, notes, ...) plus every other value.
 func sanitizeWorkspaceItems(m map[string]any) map[string]any {
 	if m == nil {
 		return map[string]any{}
 	}
 	out := make(map[string]any, len(m))
 	for k, v := range m {
-		if k == "items" {
-			if arr, ok := v.([]any); ok {
-				cleaned := make([]any, 0, len(arr))
-				for _, it := range arr {
-					if rec, ok := it.(map[string]any); ok {
-						cleaned = append(cleaned, sanitizeWorkspaceRecord(rec))
-					} else {
-						cleaned = append(cleaned, it)
-					}
-				}
-				out[k] = cleaned
-				continue
-			}
-		}
-		out[k] = v
+		out[k] = sanitizeUntrustedValue(v, MaxUntrustedTextBytes)
 	}
 	return out
 }

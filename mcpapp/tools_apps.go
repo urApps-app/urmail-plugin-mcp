@@ -74,8 +74,11 @@ func (p *WASMPlugin) listAggregatedAppTools(ctx context.Context, cc callContext,
 			continue
 		}
 		risk := t.Risk
+		// Fail closed: a descriptor with an unrecognized risk level is treated
+		// as destructive so it requires apps:destructive scope and browser
+		// confirmation, never silently downgraded to read (F-afa70d522a).
 		if risk != RiskRead && risk != RiskWrite && risk != RiskDestructive {
-			risk = RiskRead
+			risk = RiskDestructive
 		}
 		isWrite := risk != RiskRead
 		if pol.Tier == TierReadOnly && isWrite {
@@ -140,7 +143,10 @@ func (p *WASMPlugin) execAppTool(ctx context.Context, cc callContext, cfg AdminC
 	if len(resp.Structured) > 0 {
 		var parsed any
 		if json.Unmarshal(resp.Structured, &parsed) == nil {
-			payload["structured"] = parsed
+			// Aggregated app-tool output is untrusted: sanitize every string
+			// recursively with a size cap instead of passing it through raw
+			// (X-001e159975).
+			payload["structured"] = sanitizeUntrustedValue(parsed, MaxUntrustedTextBytes)
 		}
 	}
 	return ToolOutcome{

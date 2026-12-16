@@ -208,7 +208,16 @@ func TestDiscoverOAuthAndPKCELoginFlow(t *testing.T) {
 	}
 }
 
-func TestPKCELoginRejectsStateMismatch(t *testing.T) {
+// F-624018d78e: a wrong-state (forged or stale) callback must NOT abort the
+// pending login. The bridge ignores it and keeps waiting, then completes the
+// login when the genuine authorization response (valid state) arrives.
+func TestPKCELoginIgnoresStateMismatchAndCompletes(t *testing.T) {
+	const (
+		issuedAccess  = "oauth_state_fix_access_token"
+		issuedRefresh = "oauth_state_fix_refresh_token"
+		authCode      = "auth_code_state_fix"
+	)
+
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -223,27 +232,64 @@ func TestPKCELoginRejectsStateMismatch(t *testing.T) {
 				AuthorizationEndpoint: srv.URL + "/oauth/authorize",
 				TokenEndpoint:         srv.URL + "/api/open/v1/oauth/token",
 			})
+		case "/api/open/v1/oauth/token":
+			if err := r.ParseForm(); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if r.Form.Get("code") != authCode || r.Form.Get("grant_type") != "authorization_code" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(OAuthTokenResponse{
+				AccessToken:  issuedAccess,
+				RefreshToken: issuedRefresh,
+				TokenType:    "Bearer",
+				ExpiresIn:    1800,
+			})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
 	}))
 	defer srv.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	_, err := Login(ctx, LoginOptions{
+	firedProbe := false
+	tok, err := Login(ctx, LoginOptions{
 		URL:        srv.URL,
 		HTTPClient: srv.Client(),
 		OpenBrowser: func(authURLStr string) error {
 			parsed, _ := url.Parse(authURLStr)
 			cbURL, _ := url.Parse(parsed.Query().Get("redirect_uri"))
-			q := cbURL.Query()
-			q.Set("code", "some-code")
-			q.Set("state", "wrong-state")
-			cbURL.RawQuery = q.Encode()
+			realState := parsed.Query().Get("state")
+
+			// 1. Forged callback with a wrong state (and an error parameter):
+			// must be ignored without aborting the pending login.
+			probeQ := cbURL.Query()
+			probeQ.Set("code", "attacker-code")
+			probeQ.Set("state", "wrong-state")
+			probeQ.Set("error", "access_denied")
+			cbURL.RawQuery = probeQ.Encode()
 			go func() {
 				resp, getErr := http.Get(cbURL.String())
+				if getErr == nil {
+					_ = resp.Body.Close()
+				}
+			}()
+			firedProbe = true
+
+			// 2. The genuine authorization response with the correct state.
+			goodQ := url.Values{}
+			goodQ.Set("code", authCode)
+			goodQ.Set("state", realState)
+			goodURL := *cbURL
+			goodURL.RawQuery = goodQ.Encode()
+			go func() {
+				time.Sleep(300 * time.Millisecond)
+				resp, getErr := http.Get(goodURL.String())
 				if getErr == nil {
 					_ = resp.Body.Close()
 				}
@@ -251,11 +297,16 @@ func TestPKCELoginRejectsStateMismatch(t *testing.T) {
 			return nil
 		},
 	})
-	if err == nil || !strings.Contains(err.Error(), "state mismatch") {
-		t.Fatalf("expected state mismatch error, got %v", err)
+	if !firedProbe {
+		t.Fatal("probe was not fired")
+	}
+	if err != nil {
+		t.Fatalf("login should complete after ignoring the forged callback, got %v", err)
+	}
+	if tok.AccessToken != issuedAccess {
+		t.Fatalf("unexpected access token %q", tok.AccessToken)
 	}
 }
-
 func TestDeviceFlowLoginAndLogout(t *testing.T) {
 	const (
 		deviceAccess  = "oauth_device_access_secret_444"

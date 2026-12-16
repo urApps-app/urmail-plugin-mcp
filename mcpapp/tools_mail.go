@@ -238,6 +238,17 @@ func extractUIDs(args map[string]any) []uint32 {
 	return out
 }
 
+// clampIntArg enforces the declared schema resource bounds before any
+// pagination/size value is forwarded to the host (F-5aa509531c). Values
+// outside [minVal,maxVal] fall back to def.
+func clampIntArg(args map[string]any, key string, def, minVal, maxVal int) int {
+	n := intArg(args, key)
+	if n < minVal || n > maxVal {
+		return def
+	}
+	return n
+}
+
 func (p *WASMPlugin) execMailTool(ctx context.Context, cc callContext, cfg AdminConfig, pol EffectivePolicy, name string, args map[string]any, skipConfirm bool) ToolOutcome {
 	switch name {
 	case "mail.list_folders":
@@ -253,8 +264,8 @@ func (p *WASMPlugin) execMailTool(ctx context.Context, cc callContext, cfg Admin
 			"query":              stringArg(args, "query"),
 			"folder":             folder,
 			"folders":            stringSliceArg(args, "folders"),
-			"limit":              intArg(args, "limit"),
-			"offset":             intArg(args, "offset"),
+			"limit":              clampIntArg(args, "limit", 20, 1, 50),
+			"offset":             clampIntArg(args, "offset", 0, 0, 100000),
 			"unread_only":        boolArg(args, "unread_only"),
 			"starred_only":       boolArg(args, "starred_only"),
 			"include_subfolders": boolArg(args, "include_subfolders"),
@@ -277,7 +288,7 @@ func (p *WASMPlugin) execMailTool(ctx context.Context, cc callContext, cfg Admin
 		req := map[string]any{
 			"folder":         folder,
 			"uid":            uint32(uid),
-			"max_body_bytes": intArg(args, "max_body_bytes"),
+			"max_body_bytes": clampIntArg(args, "max_body_bytes", 65536, 256, 65536),
 		}
 		var out map[string]any
 		if err := p.callHost(ctx, cc, CapMail, "messages.get", req, &out); err != nil {
@@ -297,9 +308,9 @@ func (p *WASMPlugin) execMailTool(ctx context.Context, cc callContext, cfg Admin
 		req := map[string]any{
 			"folder":         folder,
 			"uid":            uint32(uid),
-			"limit":          intArg(args, "limit"),
+			"limit":          clampIntArg(args, "limit", 20, 1, 50),
 			"before":         stringArg(args, "before"),
-			"max_body_bytes": intArg(args, "max_body_bytes"),
+			"max_body_bytes": clampIntArg(args, "max_body_bytes", 16384, 256, 16384),
 		}
 		var out map[string]any
 		if err := p.callHost(ctx, cc, CapMail, "threads.get", req, &out); err != nil {
@@ -495,16 +506,31 @@ func (p *WASMPlugin) allowSendQuota(ctx context.Context, mailboxID int64, limit 
 	}
 	hourBucket := p.plat.NowUnix() / 3600
 	key := fmt.Sprintf("mcp:rl_send:%d:%d", mailboxID, hourBucket)
+	// Serialize read-modify-write per key within this instance so concurrent
+	// sends cannot all observe the same count. A host-level atomic increment
+	// would close the cross-instance window entirely (F-7118b91b4c).
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	var count int
-	if raw, ok, err := p.plat.KVGet(ctx, key); err == nil && ok {
+	raw, ok, err := p.plat.KVGet(ctx, key)
+	if err != nil {
+		// Fail closed: an unreadable counter must not open an unlimited
+		// sending window.
+		return false
+	}
+	if ok {
 		if n, parseErr := strconv.Atoi(strings.TrimSpace(string(raw))); parseErr == nil {
 			count = n
+		} else {
+			return false
 		}
 	}
 	if count >= limit {
 		return false
 	}
-	_ = p.plat.KVPut(ctx, key, []byte(strconv.Itoa(count+1)), 3700)
+	if err := p.plat.KVPut(ctx, key, []byte(strconv.Itoa(count+1)), 3700); err != nil {
+		return false
+	}
 	return true
 }
 

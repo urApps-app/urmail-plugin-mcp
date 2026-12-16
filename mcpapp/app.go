@@ -57,6 +57,8 @@ func (p *WASMPlugin) loadConfig(ctx context.Context) AdminConfig {
 	p.mu.Unlock()
 
 	cfg := defaultAdminConfig()
+	loaded := false
+	fetchOK := false
 	resp, err := p.plat.HostAPICall(ctx, HostAPICallRequest{
 		Method: http.MethodGet,
 		Path:   "/api/plugin/v1/self/config",
@@ -66,18 +68,32 @@ func (p *WASMPlugin) loadConfig(ctx context.Context) AdminConfig {
 			var env struct {
 				Config json.RawMessage `json:"config"`
 			}
-			if json.Unmarshal(raw, &env) == nil && len(env.Config) > 0 {
-				var parsed AdminConfig
-				if json.Unmarshal(env.Config, &parsed) == nil {
-					cfg = parsed.Normalized()
+			// A 2xx answer means the host spoke: an empty config genuinely
+			// means "no config is set" and defaults are legitimate.
+			if json.Unmarshal(raw, &env) == nil {
+				fetchOK = true
+				if len(env.Config) > 0 {
+					var parsed AdminConfig
+					if json.Unmarshal(env.Config, &parsed) == nil {
+						cfg = parsed.Normalized()
+						loaded = true
+					}
 				}
 			}
 		}
 	}
 
 	p.mu.Lock()
-	p.cfg = cfg.Normalized()
-	p.cfgLoaded = true
+	// A failed config fetch must not overwrite the last known-good config
+	// with permissive defaults (F-ceb4f7ddd8). Keep the previous config when
+	// one was loaded; only use defaults when the host answered successfully
+	// (including an explicit "no config is set" answer).
+	if !fetchOK && !loaded && p.cfgLoaded {
+		cfg = p.cfg
+	} else {
+		p.cfg = cfg.Normalized()
+		p.cfgLoaded = true
+	}
 	p.cfgAtUnix = now
 	p.mu.Unlock()
 	return cfg.Normalized()
@@ -130,10 +146,119 @@ func (p *WASMPlugin) OnActivate(_ context.Context) {
 	p.plat.Log("info", "urmail-mcp activated", nil)
 }
 
-// OnDeactivate resets cached state on plugin deactivation.
-func (p *WASMPlugin) OnDeactivate(_ context.Context) {
+// mcpKVPrefixes enumerates every KV namespace the plugin writes.
+var mcpKVPrefixes = []string{"mcp:sess:", "mcp:csrf:", "mcp:policy:", "mcp:rl_min:", "mcp:rl_send:", "mcp:active_mb:"}
+
+// OnDeactivate resets cached state on plugin deactivation. With purge set the
+// host asked the plugin to erase stored data: every KV namespace is drained
+// and the confirmations and call_history collections are deleted for each
+// tracked mailbox before returning (X-bb0432a3e1).
+func (p *WASMPlugin) OnDeactivate(ctx context.Context, purge bool) {
 	p.InvalidateConfig()
+	if purge {
+		if err := p.purgeAllData(ctx); err != nil {
+			p.plat.Log("warn", "urmail-mcp purge_data incomplete", map[string]any{"error": err.Error()})
+		}
+	}
 	p.plat.Log("info", "urmail-mcp deactivated", nil)
+}
+
+// purgeAllData enumerates and deletes every plugin KV key and every
+// confirmation/call_history collection record for the tracked mailboxes.
+func (p *WASMPlugin) purgeAllData(ctx context.Context) error {
+	const listLimit = 100
+	var firstErr error
+
+	// Active mailboxes must be read before their tracking keys are deleted.
+	var mailboxIDs []int64
+	for {
+		keys, err := p.plat.KVList(ctx, "mcp:active_mb:", listLimit)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			break
+		}
+		for _, k := range keys {
+			if id, parseErr := strconv.ParseInt(strings.TrimPrefix(k, "mcp:active_mb:"), 10, 64); parseErr == nil && id > 0 {
+				mailboxIDs = append(mailboxIDs, id)
+			}
+		}
+		if len(keys) < listLimit {
+			break
+		}
+	}
+
+	for _, prefix := range mcpKVPrefixes {
+		for {
+			keys, err := p.plat.KVList(ctx, prefix, listLimit)
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				break
+			}
+			for _, k := range keys {
+				if err := p.plat.KVDelete(ctx, k); err != nil && firstErr == nil {
+					firstErr = err
+				}
+			}
+			if len(keys) < listLimit {
+				break
+			}
+		}
+	}
+
+	// Confirmations and call history live in host collections scoped to the
+	// owning mailbox; delete them through app-initiated host calls.
+	for _, id := range mailboxIDs {
+		cc := callContext{mailboxID: id, authType: "oauth", source: "mcp", useAppInitiated: true, bypassScopes: true}
+		if err := p.purgeMailboxCollections(ctx, cc); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
+func (p *WASMPlugin) purgeMailboxCollections(ctx context.Context, cc callContext) error {
+	var firstErr error
+	// All pending/approved confirmations for this mailbox.
+	if all, err := p.listConfirmationsRaw(ctx, cc, "", 200); err == nil {
+		for _, c := range all {
+			v := c.version
+			if err := p.deleteCollectionRecord(ctx, cc, collectionConfirmations, c.recordID, &v); err != nil && firstErr == nil {
+				firstErr = err
+			}
+		}
+	} else if firstErr == nil {
+		firstErr = err
+	}
+	// Call history, in batches until drained.
+	for range 50 {
+		var res CollectionQueryResult
+		err := p.callHost(ctx, cc, CapCollections, "query", map[string]any{
+			"collection": collectionCallHistory,
+			"limit":      200,
+		}, &res)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			break
+		}
+		if len(res.Records) == 0 {
+			break
+		}
+		for _, rec := range res.Records {
+			if err := p.deleteCollectionRecord(ctx, cc, collectionCallHistory, rec.ID, nil); err != nil && firstErr == nil {
+				firstErr = err
+			}
+		}
+		if len(res.Records) < 200 {
+			break
+		}
+	}
+	return firstErr
 }
 
 // OnTick performs periodic cleanup of expired confirmations and excess call history

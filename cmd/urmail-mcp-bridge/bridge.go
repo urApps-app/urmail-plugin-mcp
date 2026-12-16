@@ -274,6 +274,7 @@ func (b *Bridge) handleJSONResponse(body io.Reader, isInitialize bool) error {
 func (b *Bridge) handleSSEResponse(body io.Reader) error {
 	reader := bufio.NewReaderSize(body, 64*1024)
 	var dataLines []string
+	var dataBytes int
 
 	flush := func() error {
 		if len(dataLines) == 0 {
@@ -281,6 +282,7 @@ func (b *Bridge) handleSSEResponse(body io.Reader) error {
 		}
 		joined := strings.TrimSpace(strings.Join(dataLines, "\n"))
 		dataLines = dataLines[:0]
+		dataBytes = 0
 		if joined == "" || joined == "[DONE]" {
 			return nil
 		}
@@ -314,6 +316,13 @@ func (b *Bridge) handleSSEResponse(body io.Reader) error {
 			val := strings.TrimPrefix(line, "data:")
 			if strings.HasPrefix(val, " ") {
 				val = val[1:]
+			}
+			// A single SSE event is one JSON-RPC frame at most: abort once the
+			// accumulated data lines exceed the frame limit so a hostile
+			// stream cannot exhaust memory (F-2a2e992cdc).
+			dataBytes += len(val)
+			if dataBytes > maxJSONRPCFrameBytes {
+				return fmt.Errorf("sse event exceeds %d byte limit", maxJSONRPCFrameBytes)
 			}
 			dataLines = append(dataLines, val)
 		}

@@ -75,6 +75,42 @@ type DeviceAuthorizationResponse struct {
 	ErrorDescription        string `json:"error_description"`
 }
 
+// isLoopbackHost reports whether the host is an explicit loopback development
+// address where plaintext http is tolerated.
+func isLoopbackHost(host string) bool {
+	host = strings.ToLower(strings.Trim(host, "[]"))
+	return host == "localhost" || strings.HasSuffix(host, ".localhost") || host == "::1" || strings.HasPrefix(host, "127.")
+}
+
+// secureHTTPClient returns a client that rejects redirects downgrading to
+// plaintext http on non-loopback targets (F-03a9714979).
+func secureHTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout: timeout,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if req.URL.Scheme == "http" && !isLoopbackHost(req.URL.Hostname()) {
+				return fmt.Errorf("redirect downgrades to plaintext http: %s", req.URL)
+			}
+			return nil
+		},
+	}
+}
+
+// requireSecureOAuthEndpoint enforces https (or loopback http for local
+// development) on every OAuth server endpoint learned from discovery, so a
+// compromised metadata document cannot move token exchanges onto plaintext
+// http (F-03a9714979).
+func requireSecureOAuthEndpoint(raw, what string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("invalid %s url: %w", what, err)
+	}
+	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
+		return fmt.Errorf("%s must use https", what)
+	}
+	return nil
+}
+
 // NormalizeEndpoints normalizes a base URL or full /mcp URL into (mcpURL, baseURL).
 func NormalizeEndpoints(raw string) (mcpURL string, baseURL string, err error) {
 	trimmed := strings.TrimSpace(raw)
@@ -90,6 +126,12 @@ func NormalizeEndpoints(raw string) (mcpURL string, baseURL string, err error) {
 	}
 	if u.Host == "" {
 		return "", "", errors.New("url host is required")
+	}
+	// MCP OAuth flows carry bearer tokens and credentials: plaintext http is
+	// only acceptable for explicit loopback development addresses
+	// (F-03a9714979).
+	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
+		return "", "", errors.New("https is required for non-loopback MCP endpoints")
 	}
 	u.Fragment = ""
 	u.RawQuery = ""
@@ -115,7 +157,7 @@ func NormalizeEndpoints(raw string) (mcpURL string, baseURL string, err error) {
 // DiscoverOAuth performs RFC 9728 -> RFC 8414 discovery for an urMail MCP server.
 func DiscoverOAuth(ctx context.Context, client *http.Client, rawURL string) (*DiscoveryResult, error) {
 	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
+		client = secureHTTPClient(15 * time.Second)
 	}
 	mcpURL, baseURL, err := NormalizeEndpoints(rawURL)
 	if err != nil {
@@ -144,6 +186,17 @@ func DiscoverOAuth(ctx context.Context, client *http.Client, rawURL string) (*Di
 	}
 	if strings.TrimSpace(asMeta.TokenEndpoint) == "" {
 		return nil, errors.New("authorization server metadata missing token_endpoint")
+	}
+	// OAuth endpoints learned from metadata carry credentials: require https
+	// (or loopback http for local development) before they are used
+	// (F-03a9714979).
+	if err := requireSecureOAuthEndpoint(asMeta.TokenEndpoint, "token_endpoint"); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(asMeta.AuthorizationEndpoint) != "" {
+		if err := requireSecureOAuthEndpoint(asMeta.AuthorizationEndpoint, "authorization_endpoint"); err != nil {
+			return nil, err
+		}
 	}
 	if strings.TrimSpace(asMeta.Issuer) == "" {
 		asMeta.Issuer = issuer
@@ -222,7 +275,7 @@ type LoginOptions struct {
 func Login(ctx context.Context, opts LoginOptions) (*Credentials, error) {
 	client := opts.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 30 * time.Second}
+		client = secureHTTPClient(30 * time.Second)
 	}
 	stderr := opts.Stderr
 	if stderr == nil {
@@ -333,21 +386,21 @@ func runPKCEFlow(
 	mux := http.NewServeMux()
 	mux.HandleFunc("/callback", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
+		// Validate state BEFORE handling any error parameter: an attacker who
+		// can hit the loopback listener must not be able to abort a pending
+		// login with a forged error or bogus-state request (F-624018d78e).
+		gotState := q.Get("state")
+		if gotState != state {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, "Invalid OAuth state parameter. You may close this window.\n")
+			// Keep waiting for the genuine authorization response.
+			return
+		}
 		if errCode := strings.TrimSpace(q.Get("error")); errCode != "" {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = io.WriteString(w, "Authorization failed. You may close this window.\n")
 			select {
 			case resultCh <- cbResult{err: fmt.Errorf("authorization server returned error %q", errCode)}:
-			default:
-			}
-			return
-		}
-		gotState := q.Get("state")
-		if gotState != state {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = io.WriteString(w, "Invalid OAuth state parameter. You may close this window.\n")
-			select {
-			case resultCh <- cbResult{err: errors.New("oauth state mismatch")}:
 			default:
 			}
 			return
@@ -548,7 +601,7 @@ func runDeviceFlow(
 // RefreshAccessToken exchanges a refresh_token for a new access_token.
 func RefreshAccessToken(ctx context.Context, client *http.Client, creds *Credentials, now time.Time) (*Credentials, error) {
 	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
+		client = secureHTTPClient(15 * time.Second)
 	}
 	if creds == nil || strings.TrimSpace(creds.RefreshToken) == "" {
 		return nil, errors.New("no refresh_token available")

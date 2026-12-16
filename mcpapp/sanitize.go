@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -174,7 +175,16 @@ func BuildRedactedSummary(toolName string, args map[string]any) string {
 			parts = append(parts, fmt.Sprintf("to=%d recipient(s) (%s)", len(to), maskAddressPreview(to[0])))
 		}
 		if cc := stringSliceArg(args, "cc"); len(cc) > 0 {
-			parts = append(parts, fmt.Sprintf("cc=%d", len(cc)))
+			parts = append(parts, fmt.Sprintf("cc=%d (%s)", len(cc), maskAddressPreview(cc[0])))
+		}
+		// BCC recipients materially change who receives the mail and must be
+		// visible before approval (F-6e45986ef4).
+		if bcc := stringSliceArg(args, "bcc"); len(bcc) > 0 {
+			parts = append(parts, fmt.Sprintf("bcc=%d (%s)", len(bcc), maskAddressPreview(bcc[0])))
+		}
+		if rt := stringArg(args, "reply_to"); rt != "" {
+			p, _ := SanitizeUntrustedText(maskAddressPreview(rt), 60)
+			parts = append(parts, "reply_to="+p)
 		}
 		if subj := stringArg(args, "subject"); subj != "" {
 			s, _ := SanitizeUntrustedText(subj, 80)
@@ -184,8 +194,12 @@ func BuildRedactedSummary(toolName string, args map[string]any) string {
 		if folder := stringArg(args, "folder"); folder != "" {
 			parts = append(parts, fmt.Sprintf("folder=%s", folder))
 		}
+		// Show the concrete target UIDs (bounded and sanitized) so the user
+		// approves deleting identifiable messages, not just a count
+		// (X-f922e5e588).
 		if uids := int64SliceArg(args, "uids"); len(uids) > 0 {
 			parts = append(parts, fmt.Sprintf("count=%d", len(uids)))
+			parts = append(parts, "uids="+formatBoundedUIDs(uids))
 		} else if uid := int64Arg(args, "uid"); uid > 0 {
 			parts = append(parts, fmt.Sprintf("uid=%d", uid))
 		}
@@ -196,14 +210,38 @@ func BuildRedactedSummary(toolName string, args map[string]any) string {
 		if id := int64Arg(args, "id"); id > 0 {
 			parts = append(parts, fmt.Sprintf("event_id=%d", id))
 		}
+		// Time, location and target calendar are decision-relevant context the
+		// confirmation modal must not hide (X-98c5e311fc).
+		if cal := stringArg(args, "calendar_id"); cal != "" {
+			s, _ := SanitizeUntrustedText(cal, 40)
+			parts = append(parts, "calendar="+s)
+		}
+		if starts := stringArg(args, "starts_at"); starts != "" {
+			s, _ := SanitizeUntrustedText(starts, 32)
+			parts = append(parts, "starts="+s)
+		}
+		if ends := stringArg(args, "ends_at"); ends != "" {
+			s, _ := SanitizeUntrustedText(ends, 32)
+			parts = append(parts, "ends="+s)
+		}
+		if loc := stringArg(args, "location"); loc != "" {
+			s, _ := SanitizeUntrustedText(loc, 60)
+			parts = append(parts, fmt.Sprintf("location=%q", s))
+		}
 		if sum := stringArg(args, "summary"); sum != "" {
 			s, _ := SanitizeUntrustedText(sum, 80)
 			parts = append(parts, fmt.Sprintf("summary=%q", s))
 		}
 		if att := stringSliceArg(args, "attendees"); len(att) > 0 {
 			parts = append(parts, fmt.Sprintf("attendees=%d", len(att)))
+			// External attendee addresses matter for approval decisions
+			// (F-6e45986ef4).
+			parts = append(parts, "attendee="+maskAddressPreview(att[0]))
 		}
 	default:
+		// Render bounded, sanitized scalar values so the user sees what is
+		// about to be deleted or which app tool is invoked, not bare key names
+		// (X-6d7b23246e).
 		keys := make([]string, 0, len(args))
 		for k := range args {
 			if k == "confirmation_id" {
@@ -212,14 +250,47 @@ func BuildRedactedSummary(toolName string, args map[string]any) string {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
-		if len(keys) > 0 {
-			parts = append(parts, "keys="+strings.Join(keys, ","))
+		const maxDefaultFields = 6
+		for i, k := range keys {
+			if i >= maxDefaultFields {
+				parts = append(parts, fmt.Sprintf("...and %d more arg(s)", len(keys)-maxDefaultFields))
+				break
+			}
+			switch v := args[k].(type) {
+			case string:
+				s, _ := SanitizeUntrustedText(v, 60)
+				parts = append(parts, fmt.Sprintf("%s=%q", k, s))
+			case float64:
+				parts = append(parts, fmt.Sprintf("%s=%v", k, v))
+			case bool:
+				parts = append(parts, fmt.Sprintf("%s=%v", k, v))
+			case json.Number:
+				parts = append(parts, fmt.Sprintf("%s=%s", k, v.String()))
+			default:
+				parts = append(parts, k+"=<complex>")
+			}
 		}
 	}
 	if len(parts) == 0 {
 		parts = append(parts, toolName)
 	}
 	out, _ := SanitizeUntrustedText(strings.Join(parts, "; "), MaxSummaryBytes)
+	return out
+}
+
+// formatBoundedUIDs renders up to 8 UIDs as a comma-separated, sanitized
+// list, summarizing the remainder (X-f922e5e588).
+func formatBoundedUIDs(uids []int64) string {
+	const maxShown = 8
+	toks := make([]string, 0, min(len(uids), maxShown))
+	for i, uid := range uids {
+		if i >= maxShown {
+			toks = append(toks, fmt.Sprintf("+%d more", len(uids)-maxShown))
+			break
+		}
+		toks = append(toks, strconv.FormatInt(uid, 10))
+	}
+	out, _ := SanitizeUntrustedText(strings.Join(toks, ","), 120)
 	return out
 }
 
