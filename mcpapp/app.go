@@ -13,7 +13,7 @@ import (
 
 const (
 	pluginID      = "urmail-mcp"
-	pluginVersion = "1.0.1"
+	pluginVersion = "1.1.0"
 
 	maxHTTPBodyB64 = 2 << 20 // 2 MiB base64 cap for iframe RPC
 )
