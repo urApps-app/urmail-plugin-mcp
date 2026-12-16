@@ -116,6 +116,7 @@
   "plugin.urmail_mcp.ui.err_mailbox_auth_denied": "需要有效的邮箱登录会话。",
   "plugin.urmail_mcp.ui.err_unavailable": "MCP 服务暂不可用，请稍后重试。",
   "plugin.urmail_mcp.ui.err_invalid_params": "请求参数无效。",
+  "plugin.urmail_mcp.ui.err_csrf": "请求已被阻止：此操作的安全校验未通过。请刷新页面后重试。",
   "plugin.urmail_mcp.ui.conf_heading": "待确认高危操作",
   "plugin.urmail_mcp.ui.conf_desc": "外部 MCP 客户端发起的高危操作将在此等待您的浏览器显式批准。每 10 秒自动刷新。",
   "plugin.urmail_mcp.ui.conf_empty": "当前没有待确认的高危操作。",

@@ -116,6 +116,7 @@
   "plugin.urmail_mcp.ui.err_mailbox_auth_denied": "Mailbox session required.",
   "plugin.urmail_mcp.ui.err_unavailable": "MCP service temporarily unavailable. Please try again.",
   "plugin.urmail_mcp.ui.err_invalid_params": "Invalid request parameters.",
+  "plugin.urmail_mcp.ui.err_csrf": "Request blocked: the security check for this action failed. Refresh the page and try again.",
   "plugin.urmail_mcp.ui.conf_heading": "Pending High-Risk Confirmations",
   "plugin.urmail_mcp.ui.conf_desc": "High-risk operations requested by external MCP clients wait here for explicit browser approval. Auto-refreshes every 10 seconds.",
   "plugin.urmail_mcp.ui.conf_empty": "No confirmation requests right now.",

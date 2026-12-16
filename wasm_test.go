@@ -499,3 +499,16 @@ func TestI18nCatalogsMatch(t *testing.T) {
 		}
 	}
 }
+
+func TestPluginUIWiresIframeRPCCSRFToken(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("ui", "app.html"))
+	if err != nil {
+		t.Fatalf("read ui/app.html: %v", err)
+	}
+	ui := string(raw)
+	for _, needle := range []string{"/csrf-token", "csrf_token", "ensureCsrfToken"} {
+		if !strings.Contains(ui, needle) {
+			t.Errorf("ui/app.html must wire the iframe RPC CSRF token (missing %q)", needle)
+		}
+	}
+}

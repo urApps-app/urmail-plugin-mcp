@@ -526,7 +526,7 @@ func decodeToolResult(t *testing.T, resp MCPHTTPResponse) (map[string]any, bool)
 	return payload, env.Result.IsError
 }
 
-func callRPC(t *testing.T, app *WASMPlugin, method, path string, mailboxID int64, email string, body any) (int, map[string]any) {
+func callRPCWithHeaders(t *testing.T, app *WASMPlugin, method, path string, headers map[string]string, body any) (int, map[string]any) {
 	t.Helper()
 	b64 := ""
 	if body != nil {
@@ -535,13 +535,6 @@ func callRPC(t *testing.T, app *WASMPlugin, method, path string, mailboxID int64
 			t.Fatalf("marshal rpc req: %v", err)
 		}
 		b64 = base64.StdEncoding.EncodeToString(raw)
-	}
-	headers := map[string]string{}
-	if mailboxID > 0 {
-		headers["X-Urmail-Mailbox-ID"] = fmt.Sprintf("%d", mailboxID)
-	}
-	if email != "" {
-		headers["X-Urmail-Mailbox-Address"] = email
 	}
 	resp := app.HandleHTTP(context.Background(), PluginHTTPRequest{
 		Method:  method,
@@ -560,6 +553,60 @@ func callRPC(t *testing.T, app *WASMPlugin, method, path string, mailboxID int64
 		}
 	}
 	return resp.Status, parsed
+}
+
+func rpcMailboxHeaders(mailboxID int64, email string) map[string]string {
+	headers := map[string]string{}
+	if mailboxID > 0 {
+		headers["X-Urmail-Mailbox-ID"] = fmt.Sprintf("%d", mailboxID)
+	}
+	if email != "" {
+		headers["X-Urmail-Mailbox-Address"] = email
+	}
+	return headers
+}
+
+func fetchRPCCSRFToken(t *testing.T, app *WASMPlugin, mailboxID int64, email string) string {
+	t.Helper()
+	st, body := callRPCWithHeaders(t, app, http.MethodGet, "/csrf-token", rpcMailboxHeaders(mailboxID, email), nil)
+	if st != http.StatusOK {
+		t.Fatalf("GET /csrf-token = %d %v", st, body)
+	}
+	token, _ := body["csrf_token"].(string)
+	if token == "" {
+		t.Fatalf("GET /csrf-token returned no token: %v", body)
+	}
+	return token
+}
+
+func rpcTestBodyWithToken(body map[string]any, token string) map[string]any {
+	out := make(map[string]any, len(body)+1)
+	for k, v := range body {
+		out[k] = v
+	}
+	out["csrf_token"] = token
+	return out
+}
+
+// callRPC models a legitimate iframe UI call: for state-changing routes it
+// fetches the per-mailbox CSRF token and includes it in the JSON body, exactly
+// like ui/app.html does.
+func callRPC(t *testing.T, app *WASMPlugin, method, path string, mailboxID int64, email string, body any) (int, map[string]any) {
+	t.Helper()
+	upper := strings.ToUpper(strings.TrimSpace(method))
+	if rpcIsStateChangingMethod(upper) {
+		token := fetchRPCCSRFToken(t, app, mailboxID, email)
+		if body == nil {
+			body = map[string]any{"csrf_token": token}
+		} else {
+			m, ok := body.(map[string]any)
+			if !ok {
+				t.Fatalf("callRPC body must be map[string]any, got %T", body)
+			}
+			body = rpcTestBodyWithToken(m, token)
+		}
+	}
+	return callRPCWithHeaders(t, app, upper, path, rpcMailboxHeaders(mailboxID, email), body)
 }
 
 func TestSDKWireParity(t *testing.T) {
@@ -1140,5 +1187,136 @@ func TestFrozenIframeRPCContract(t *testing.T) {
 	st, cleared := callRPC(t, app, http.MethodDelete, "/history", 1, "alice@example.com", nil)
 	if st != http.StatusOK || cleared["deleted"].(float64) < 2 {
 		t.Fatalf("DELETE /history = %d %v", st, cleared)
+	}
+}
+
+func rpcResponseErrorCode(body map[string]any) string {
+	errObj, _ := body["error"].(map[string]any)
+	if errObj == nil {
+		return ""
+	}
+	code, _ := errObj["code"].(string)
+	return code
+}
+
+func rpcPolicyTier(pol map[string]any, section string) string {
+	sec, _ := pol[section].(map[string]any)
+	if sec == nil {
+		return ""
+	}
+	tier, _ := sec["tier"].(string)
+	return tier
+}
+
+func TestIframeRPCStateChangeCSRFAndOrigin(t *testing.T) {
+	plat := newMockPlatform()
+	app, err := NewWASMPlugin(plat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const alice = "alice@example.com"
+	aliceHeaders := rpcMailboxHeaders(1, alice)
+
+	// Token issuance requires the mailbox session that core injects.
+	if st, _ := callRPCWithHeaders(t, app, http.MethodGet, "/csrf-token", map[string]string{}, nil); st != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated GET /csrf-token = %d, want 401", st)
+	}
+	tokenAlice := fetchRPCCSRFToken(t, app, 1, alice)
+	if again := fetchRPCCSRFToken(t, app, 1, alice); again != tokenAlice {
+		t.Fatalf("CSRF token changed between reads: %q != %q", again, tokenAlice)
+	}
+	tokenBob := fetchRPCCSRFToken(t, app, 2, "bob@example.com")
+	if len(tokenAlice) < 32 || tokenAlice == tokenBob {
+		t.Fatalf("CSRF tokens must be long and unique per mailbox: alice=%q bob=%q", tokenAlice, tokenBob)
+	}
+
+	// Read-only routes remain usable without a CSRF token.
+	for _, path := range []string{"/connect-info", "/policy", "/history", "/tester/catalog"} {
+		if st, body := callRPCWithHeaders(t, app, http.MethodGet, path, aliceHeaders, nil); st != http.StatusOK {
+			t.Fatalf("GET %s without CSRF token = %d %v", path, st, body)
+		}
+	}
+
+	type rpcCall struct {
+		method string
+		path   string
+		body   map[string]any
+	}
+	stateChanging := []rpcCall{
+		{http.MethodPost, "/confirmations/cnf_missing/approve", map[string]any{"version": 1}},
+		{http.MethodPost, "/confirmations/cnf_missing/deny", map[string]any{"version": 1}},
+		{http.MethodPut, "/policy", map[string]any{"tier": TierStrict}},
+		{http.MethodDelete, "/history", nil},
+		{http.MethodPost, "/tester/invoke", map[string]any{"kind": "tool", "name": "mail.search_messages", "arguments": map[string]any{}}},
+	}
+	for _, c := range stateChanging {
+		// The ambient mailbox session header alone must not authorize a mutation.
+		st, resp := callRPCWithHeaders(t, app, c.method, c.path, rpcMailboxHeaders(1, alice), c.body)
+		if st != http.StatusForbidden || rpcResponseErrorCode(resp) != "CSRF_INVALID" {
+			t.Fatalf("%s %s without CSRF token = %d %v, want 403 CSRF_INVALID", c.method, c.path, st, resp)
+		}
+		// Wrong or other-mailbox tokens are rejected.
+		for _, badToken := range []string{"wrong-token", tokenBob} {
+			st, resp = callRPCWithHeaders(t, app, c.method, c.path, rpcMailboxHeaders(1, alice), rpcTestBodyWithToken(c.body, badToken))
+			if st != http.StatusForbidden || rpcResponseErrorCode(resp) != "CSRF_INVALID" {
+				t.Fatalf("%s %s with bad token = %d %v, want 403 CSRF_INVALID", c.method, c.path, st, resp)
+			}
+		}
+		// Cross-site indicators are rejected even with an otherwise valid token.
+		for header, value := range map[string]string{
+			"Origin":         "https://evil.example",
+			"Referer":        "https://evil.example/attack.html",
+			"Sec-Fetch-Site": "cross-site",
+		} {
+			headers := rpcMailboxHeaders(1, alice)
+			headers[header] = value
+			st, resp = callRPCWithHeaders(t, app, c.method, c.path, headers, rpcTestBodyWithToken(c.body, tokenAlice))
+			if st != http.StatusForbidden || rpcResponseErrorCode(resp) != "CSRF_CROSS_SITE_DENIED" {
+				t.Fatalf("%s %s with %s=%q = %d %v, want 403 CSRF_CROSS_SITE_DENIED", c.method, c.path, header, value, st, resp)
+			}
+		}
+	}
+
+	// All of the rejected calls above must leave the policy untouched.
+	st, pol := callRPCWithHeaders(t, app, http.MethodGet, "/policy", rpcMailboxHeaders(1, alice), nil)
+	if st != http.StatusOK || rpcPolicyTier(pol, "member_pref") != TierBalanced {
+		t.Fatalf("rejected RPC calls changed member policy: %d %v", st, pol)
+	}
+
+	// A legitimate bridge call carries no Origin/Referer (core strips them) but
+	// includes the per-mailbox token in the JSON body.
+	st, updated := callRPCWithHeaders(t, app, http.MethodPut, "/policy", rpcMailboxHeaders(1, alice), rpcTestBodyWithToken(map[string]any{"tier": TierStrict}, tokenAlice))
+	if st != http.StatusOK || rpcPolicyTier(updated, "member_pref") != TierStrict || rpcPolicyTier(updated, "effective") != TierStrict {
+		t.Fatalf("legitimate PUT /policy = %d %v", st, updated)
+	}
+
+	// A same-origin Origin/Referer/Fetch-Metadata request with the token is allowed.
+	sameOrigin := rpcMailboxHeaders(1, alice)
+	sameOrigin["Origin"] = "https://mail.example.com"
+	sameOrigin["Referer"] = "https://mail.example.com/workspace/apps/urmail-mcp"
+	sameOrigin["Sec-Fetch-Site"] = "same-origin"
+	st, updated = callRPCWithHeaders(t, app, http.MethodPut, "/policy", sameOrigin, rpcTestBodyWithToken(map[string]any{"tier": TierReadOnly}, tokenAlice))
+	if st != http.StatusOK || rpcPolicyTier(updated, "member_pref") != TierReadOnly {
+		t.Fatalf("same-origin PUT /policy = %d %v", st, updated)
+	}
+
+	// The custom header can carry the token when a bridge forwards headers.
+	headerAuth := rpcMailboxHeaders(1, alice)
+	headerAuth["X-Urmail-CSRF-Token"] = tokenAlice
+	st, updated = callRPCWithHeaders(t, app, http.MethodPut, "/policy", headerAuth, map[string]any{"tier": TierBalanced})
+	if st != http.StatusOK || rpcPolicyTier(updated, "member_pref") != TierBalanced {
+		t.Fatalf("header-token PUT /policy = %d %v", st, updated)
+	}
+
+	// Other legitimate UI mutations keep working through the token-aware helper.
+	st, cleared := callRPC(t, app, http.MethodDelete, "/history", 1, alice, nil)
+	if st != http.StatusOK {
+		t.Fatalf("DELETE /history with CSRF token = %d %v", st, cleared)
+	}
+	st, invoked := callRPC(t, app, http.MethodPost, "/tester/invoke", 1, alice, map[string]any{
+		"kind": "tool", "name": "mail.search_messages", "arguments": map[string]any{},
+	})
+	if st != http.StatusOK || invoked["ok"] != true {
+		t.Fatalf("POST /tester/invoke with CSRF token = %d %v", st, invoked)
 	}
 }

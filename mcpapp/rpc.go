@@ -2,6 +2,7 @@ package mcpapp
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -53,7 +54,19 @@ func (p *WASMPlugin) HandleHTTP(ctx context.Context, req PluginHTTPRequest) (res
 		bypassScopes:    true,
 	}
 
+	// State-changing iframe RPC calls must prove they come from the member's
+	// own UI, not from an ambient cross-site mailbox session. Run the check
+	// before route dispatch so a future mutating route cannot forget it.
+	if rpcIsStateChangingMethod(method) {
+		if denied := p.rpcCheckStateChange(ctx, req, cc); denied != nil {
+			return *denied
+		}
+	}
+
 	switch {
+	case method == http.MethodGet && path == "/csrf-token":
+		return p.rpcCSRFToken(ctx, cc)
+
 	case method == http.MethodGet && path == "/connect-info":
 		return p.rpcConnectInfo(ctx, cc)
 
@@ -418,6 +431,148 @@ func (p *WASMPlugin) rpcTesterInvoke(ctx context.Context, cc callContext, bodyB6
 	}
 
 	return rpcJSONError(http.StatusBadRequest, "INVALID_PARAMS", "kind must be tool, resource, or prompt")
+}
+
+const (
+	rpcCSRFTokenHeader = "X-Urmail-CSRF-Token"
+	rpcCSRFKeyPrefix   = "mcp:csrf:"
+)
+
+func rpcIsStateChangingMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+func rpcCSRFTokenKVKey(mailboxID int64) string {
+	return rpcCSRFKeyPrefix + strconv.FormatInt(mailboxID, 10)
+}
+
+// rpcCSRFToken returns the per-mailbox synchronizer token used by the sandboxed
+// UI for state-changing RPC calls. Like every RPC route, it requires the
+// core-injected X-Urmail-Mailbox-ID header. Cross-site pages cannot read the
+// response body, so they cannot learn the token.
+func (p *WASMPlugin) rpcCSRFToken(ctx context.Context, cc callContext) PluginHTTPResponse {
+	token, err := p.ensureRPCCSRFToken(ctx, cc.mailboxID)
+	if err != nil {
+		return rpcJSONError(http.StatusServiceUnavailable, "UNAVAILABLE", "failed to issue csrf token")
+	}
+	resp := rpcJSONResponse(http.StatusOK, map[string]any{"csrf_token": token})
+	resp.Headers["Cache-Control"] = "no-store"
+	resp.Headers["Pragma"] = "no-cache"
+	return resp
+}
+
+func (p *WASMPlugin) ensureRPCCSRFToken(ctx context.Context, mailboxID int64) (string, error) {
+	key := rpcCSRFTokenKVKey(mailboxID)
+	if raw, found, err := p.plat.KVGet(ctx, key); err != nil {
+		return "", err
+	} else if found {
+		if token := strings.TrimSpace(string(raw)); token != "" {
+			return token, nil
+		}
+	}
+	random := p.plat.RandomBytes(24)
+	if len(random) < 16 {
+		return "", errors.New("mcpapp: insufficient entropy for csrf token")
+	}
+	token := base64.RawURLEncoding.EncodeToString(random)
+	if err := p.plat.KVPut(ctx, key, []byte(token), 0); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// rpcCheckStateChange applies Origin/Referer and CSRF validation before a
+// mutating RPC route is dispatched. It returns nil when the request is allowed.
+func (p *WASMPlugin) rpcCheckStateChange(ctx context.Context, req PluginHTTPRequest, cc callContext) *PluginHTTPResponse {
+	if !p.rpcRequestOriginAllowed(ctx, req) {
+		resp := rpcJSONError(http.StatusForbidden, "CSRF_CROSS_SITE_DENIED", "cross-site request denied")
+		return &resp
+	}
+	if !p.rpcRequestHasValidCSRFToken(ctx, cc.mailboxID, req) {
+		resp := rpcJSONError(http.StatusForbidden, "CSRF_INVALID", "missing or invalid csrf token")
+		return &resp
+	}
+	return nil
+}
+
+// rpcRequestOriginAllowed validates Origin/Referer when the caller supplies
+// them and rejects an explicitly cross-site Fetch Metadata request. The core
+// iframe bridge currently forwards neither header, so the CSRF token below is
+// the mandatory proof for those legitimate calls.
+func (p *WASMPlugin) rpcRequestOriginAllowed(ctx context.Context, req PluginHTTPRequest) bool {
+	if strings.EqualFold(strings.TrimSpace(headerIgnoreCase(req.Headers, "Sec-Fetch-Site")), "cross-site") {
+		return false
+	}
+	origin := strings.TrimSpace(headerIgnoreCase(req.Headers, "Origin"))
+	referer := strings.TrimSpace(headerIgnoreCase(req.Headers, "Referer"))
+	if origin == "" && referer == "" {
+		return true
+	}
+	siteRaw := strings.TrimSpace(p.loadSiteBaseURL(ctx))
+	if siteRaw == "" {
+		return false
+	}
+	siteURL, err := url.Parse(siteRaw)
+	if err != nil || siteURL.Scheme == "" || siteURL.Host == "" {
+		return false
+	}
+	for _, raw := range []string{origin, referer} {
+		if raw == "" {
+			continue
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.User != nil || u.Host == "" || !strings.EqualFold(u.Scheme, siteURL.Scheme) || !strings.EqualFold(u.Host, siteURL.Host) {
+			return false
+		}
+	}
+	return true
+}
+
+func (p *WASMPlugin) rpcRequestHasValidCSRFToken(ctx context.Context, mailboxID int64, req PluginHTTPRequest) bool {
+	raw, found, err := p.plat.KVGet(ctx, rpcCSRFTokenKVKey(mailboxID))
+	if err != nil || !found {
+		return false
+	}
+	want := strings.TrimSpace(string(raw))
+	if want == "" {
+		return false
+	}
+	for _, candidate := range rpcRequestCSRFTokenCandidates(req) {
+		if subtle.ConstantTimeCompare([]byte(candidate), []byte(want)) == 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// rpcRequestCSRFTokenCandidates accepts the token from a custom header or the
+// JSON body. The core bridge forwards the request body to the plugin, while
+// custom headers are currently stripped, so the UI uses the body field.
+func rpcRequestCSRFTokenCandidates(req PluginHTTPRequest) []string {
+	var candidates []string
+	for _, header := range []string{rpcCSRFTokenHeader, "X-CSRF-Token"} {
+		if token := strings.TrimSpace(headerIgnoreCase(req.Headers, header)); token != "" {
+			candidates = append(candidates, token)
+		}
+	}
+	if bodyB64 := strings.TrimSpace(req.BodyB64); bodyB64 != "" {
+		if raw, err := base64.StdEncoding.DecodeString(bodyB64); err == nil {
+			var body struct {
+				CSRFToken string `json:"csrf_token"`
+			}
+			if json.Unmarshal(raw, &body) == nil {
+				if token := strings.TrimSpace(body.CSRFToken); token != "" {
+					candidates = append(candidates, token)
+				}
+			}
+		}
+	}
+	return candidates
 }
 
 func normalizeRPCPath(raw string) string {

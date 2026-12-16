@@ -1093,6 +1093,7 @@
           "plugin.urmail_mcp.ui.err_mailbox_auth_denied": "Mailbox session required.",
           "plugin.urmail_mcp.ui.err_unavailable": "MCP service temporarily unavailable. Please try again.",
           "plugin.urmail_mcp.ui.err_invalid_params": "Invalid request parameters.",
+          "plugin.urmail_mcp.ui.err_csrf": "Request blocked: the security check for this action failed. Refresh the page and try again.",
           "plugin.urmail_mcp.ui.conf_heading": "Pending High-Risk Confirmations",
           "plugin.urmail_mcp.ui.conf_desc": "High-risk operations requested by external MCP clients wait here for explicit browser approval. Auto-refreshes every 10 seconds.",
           "plugin.urmail_mcp.ui.conf_empty": "No confirmation requests right now.",
@@ -1256,6 +1257,7 @@
           "plugin.urmail_mcp.ui.err_mailbox_auth_denied": "需要有效的邮箱登录会话。",
           "plugin.urmail_mcp.ui.err_unavailable": "MCP 服务暂不可用，请稍后重试。",
           "plugin.urmail_mcp.ui.err_invalid_params": "请求参数无效。",
+          "plugin.urmail_mcp.ui.err_csrf": "请求已被阻止：此操作的安全校验未通过。请刷新页面后重试。",
           "plugin.urmail_mcp.ui.conf_heading": "待确认高危操作",
           "plugin.urmail_mcp.ui.conf_desc": "外部 MCP 客户端发起的高危操作将在此等待您的浏览器显式批准。每 10 秒自动刷新。",
           "plugin.urmail_mcp.ui.conf_empty": "当前没有待确认的高危操作。",
@@ -1349,6 +1351,7 @@
         activeTab: "connect",
         activeSnippet: "claude",
         activeSubpanel: "history",
+        csrfToken: null,
         connectInfo: null,
         confirmations: [],
         pendingCount: 0,
@@ -1384,11 +1387,43 @@
         return localFallback;
       }
 
-      function apiRpc(method, path, body) {
+      function withCsrfToken(body, token) {
+        if (body && typeof body === "object" && !Array.isArray(body)) {
+          return Object.assign({}, body, { csrf_token: token });
+        }
+        return { csrf_token: token };
+      }
+
+      async function ensureCsrfToken(force) {
+        if (!force && state.csrfToken) return state.csrfToken;
+        const res = await bridge.rpc("GET", "/csrf-token");
+        const token = res && typeof res.csrf_token === "string" ? res.csrf_token : "";
+        if (!token) {
+          throw new Error(t("plugin.urmail_mcp.ui.err_csrf"));
+        }
+        state.csrfToken = token;
+        return token;
+      }
+
+      async function apiRpc(method, path, body) {
         if (!bridge) {
           return Promise.reject(new Error(t("plugin.urmail_mcp.ui.bridge_unavailable")));
         }
-        return bridge.rpc(method, path, body);
+        const upperMethod = String(method || "GET").toUpperCase();
+        if (upperMethod === "GET" || upperMethod === "HEAD" || upperMethod === "OPTIONS") {
+          return bridge.rpc(method, path, body);
+        }
+        const token = await ensureCsrfToken(false);
+        try {
+          return await bridge.rpc(method, path, withCsrfToken(body, token));
+        } catch (err) {
+          if (!err || (err.code !== "CSRF_INVALID" && err.code !== "CSRF_ERROR")) {
+            throw err;
+          }
+          // A token may have been rotated by another tab or a plugin restart; retry once with a fresh one.
+          const freshToken = await ensureCsrfToken(true);
+          return bridge.rpc(method, path, withCsrfToken(body, freshToken));
+        }
       }
 
       function formatErrorMessage(err) {
@@ -1399,7 +1434,10 @@
           CONFIRMATION_CONFLICT: "plugin.urmail_mcp.ui.err_confirmation_conflict",
           MAILBOX_AUTHORIZATION_DENIED: "plugin.urmail_mcp.ui.err_mailbox_auth_denied",
           UNAVAILABLE: "plugin.urmail_mcp.ui.err_unavailable",
-          INVALID_PARAMS: "plugin.urmail_mcp.ui.err_invalid_params"
+          INVALID_PARAMS: "plugin.urmail_mcp.ui.err_invalid_params",
+          CSRF_INVALID: "plugin.urmail_mcp.ui.err_csrf",
+          CSRF_ERROR: "plugin.urmail_mcp.ui.err_csrf",
+          CSRF_CROSS_SITE_DENIED: "plugin.urmail_mcp.ui.err_csrf"
         };
         if (code && map[code]) {
           return t(map[code]);
