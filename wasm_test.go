@@ -515,3 +515,13 @@ func TestPluginUIWiresIframeRPCCSRFToken(t *testing.T) {
 		}
 	}
 }
+
+func TestHistoryClearUI(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node.js is required to exercise the embedded history UI")
+	}
+	if out, err := exec.Command(node, "testdata/history-clear.mjs").CombinedOutput(); err != nil {
+		t.Fatalf("history UI: %v\n%s", err, out)
+	}
+}
