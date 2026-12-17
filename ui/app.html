@@ -12,6 +12,9 @@
   <style>
     :root {
       color-scheme: light dark;
+      /* The SDK's legacy --muted alias is a text color, not a surface. */
+      --um-surface-muted: #f8fafc;
+      --muted-foreground: #475569;
       --um-ext-ok-bg: #ecfdf5;
       --um-ext-ok-fg: #166534;
       --um-ext-ok-border: #bbf7d0;
@@ -30,6 +33,12 @@
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]):not(.light) {
+        --background: #151412;
+        --foreground: #ede9e2;
+        --card: #1d1b18;
+        --um-surface-muted: #27241f;
+        --muted-foreground: #b7b1a6;
+        --border: #48433d;
         --um-ext-ok-bg: rgba(22, 101, 52, 0.24);
         --um-ext-ok-fg: #86efac;
         --um-ext-ok-border: rgba(134, 239, 172, 0.28);
@@ -48,6 +57,12 @@
 
     :root[data-theme="dark"],
     :root.dark {
+      --background: #151412;
+      --foreground: #ede9e2;
+      --card: #1d1b18;
+      --um-surface-muted: #27241f;
+      --muted-foreground: #b7b1a6;
+      --border: #48433d;
       --um-ext-ok-bg: rgba(22, 101, 52, 0.24);
       --um-ext-ok-fg: #86efac;
       --um-ext-ok-border: rgba(134, 239, 172, 0.28);
@@ -161,7 +176,7 @@
       display: none;
     }
 
-    .tab-panel[hidden] {
+    body [hidden] {
       display: none;
     }
 
