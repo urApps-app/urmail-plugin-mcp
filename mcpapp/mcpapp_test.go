@@ -282,10 +282,17 @@ func (m *mockPlatform) handleCollections(mailboxID int64, op string, req map[str
 		if l, ok := req["limit"].(float64); ok && int(l) > 0 {
 			limit = int(l)
 		}
+		if cursor, _ := req["cursor"].(string); cursor != "" {
+			for len(matched) > 0 && matched[0].ID >= cursor {
+				matched = matched[1:]
+			}
+		}
+		var next string
 		if len(matched) > limit {
 			matched = matched[:limit]
+			next = matched[len(matched)-1].ID
 		}
-		return writeOut(CollectionQueryResult{Records: matched}, out)
+		return writeOut(CollectionQueryResult{Records: matched, NextCursor: next}, out)
 	}
 	return &HostCallError{Code: "OP_UNKNOWN", Message: op}
 }

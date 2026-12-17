@@ -322,3 +322,8 @@ func onDeactivate() (rc int32) {
 }
 
 func main() {}
+
+func (sdkPlatform) KVPage(_ context.Context, prefix, cursor string, limit int) ([]string, string, error) {
+	page, err := plugingo.KVListPage(prefix, cursor, limit)
+	return page.Keys, page.NextCursor, err
+}

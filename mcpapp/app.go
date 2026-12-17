@@ -13,7 +13,7 @@ import (
 
 const (
 	pluginID      = "urmail-mcp"
-	pluginVersion = "1.1.1"
+	pluginVersion = "1.2.0"
 
 	maxHTTPBodyB64 = 2 << 20 // 2 MiB base64 cap for iframe RPC
 )
@@ -147,7 +147,7 @@ func (p *WASMPlugin) OnActivate(_ context.Context) {
 }
 
 // mcpKVPrefixes enumerates every KV namespace the plugin writes.
-var mcpKVPrefixes = []string{"mcp:sess:", "mcp:csrf:", "mcp:policy:", "mcp:rl_min:", "mcp:rl_send:", "mcp:active_mb:"}
+var mcpKVPrefixes = []string{"mcp:clear:", "mcp:maintenance:", "mcp:sess:", "mcp:csrf:", "mcp:policy:", "mcp:rl_min:", "mcp:rl_send:", "mcp:active_mb:"}
 
 // OnDeactivate resets cached state on plugin deactivation. With purge set the
 // host asked the plugin to erase stored data: every KV namespace is drained
@@ -287,7 +287,20 @@ func (p *WASMPlugin) OnTick(ctx context.Context, req TickRequest) error {
 		return nil
 	}
 	cfg := p.loadConfig(ctx)
-	keys, err := p.plat.KVList(ctx, "mcp:active_mb:", 200)
+	const cursorKey = "mcp:maintenance:active"
+	raw, _, err := p.plat.KVGet(ctx, cursorKey)
+	if err != nil {
+		return err
+	}
+	var keys []string
+	var next string
+	if pager, ok := p.plat.(interface {
+		KVPage(context.Context, string, string, int) ([]string, string, error)
+	}); ok {
+		keys, next, err = pager.KVPage(ctx, "mcp:active_mb:", string(raw), 20)
+	} else {
+		keys, err = p.plat.KVList(ctx, "mcp:active_mb:", 200)
+	}
 	if err != nil {
 		return err
 	}
@@ -304,8 +317,14 @@ func (p *WASMPlugin) OnTick(ctx context.Context, req TickRequest) error {
 		}
 		p.CleanupConfirmations(ctx, cc)
 		p.PruneHistory(ctx, cc, cfg.HistoryMaxPerMailbox)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 	}
-	return nil
+	if next == "" {
+		return p.plat.KVDelete(ctx, cursorKey)
+	}
+	return p.plat.KVPut(ctx, cursorKey, []byte(next), 0)
 }
 
 func (p *WASMPlugin) logPanic(op string) {

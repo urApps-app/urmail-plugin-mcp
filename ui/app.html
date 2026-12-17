@@ -1134,9 +1134,11 @@
           "plugin.urmail_mcp.ui.hist_desc": "Metadata-only audit trail for your mailbox. Message bodies, arguments, and tokens are never stored.",
           "plugin.urmail_mcp.ui.hist_clear": "Clear History",
           "plugin.urmail_mcp.ui.hist_clear_title": "Clear Call History",
-          "plugin.urmail_mcp.ui.hist_clear_desc": "Delete all stored MCP call metadata records for your mailbox? This cannot be undone.",
+          "plugin.urmail_mcp.ui.hist_clear_desc": "Delete the selected call history from this mailbox? New calls will be kept. This cannot be undone.",
           "plugin.urmail_mcp.ui.hist_clear_confirm": "Clear All",
-          "plugin.urmail_mcp.ui.hist_cleared": "Call history cleared.",
+          "plugin.urmail_mcp.ui.hist_progress": "Deleted {done}, remaining {left}.",
+          "plugin.urmail_mcp.ui.hist_partial": "Cleanup incomplete. Retry to continue with the original records.",
+          "plugin.urmail_mcp.ui.hist_cleared": "Selected call history deleted.",
           "plugin.urmail_mcp.ui.hist_all_statuses": "All statuses",
           "plugin.urmail_mcp.ui.hist_tool_placeholder": "Filter by tool name (e.g. mail.search_messages)",
           "plugin.urmail_mcp.ui.hist_filter_btn": "Filter",
@@ -1298,9 +1300,11 @@
           "plugin.urmail_mcp.ui.hist_desc": "仅记录您本人的调用元数据，绝不保存邮件正文、请求参数或令牌内容。",
           "plugin.urmail_mcp.ui.hist_clear": "清空历史",
           "plugin.urmail_mcp.ui.hist_clear_title": "清空调用历史",
-          "plugin.urmail_mcp.ui.hist_clear_desc": "确定删除您账号下所有已记录的 MCP 调用元数据吗？此操作不可撤销。",
+          "plugin.urmail_mcp.ui.hist_clear_desc": "确定删除本次选中的调用记录吗？此操作不可撤销，后续新增记录将保留。",
           "plugin.urmail_mcp.ui.hist_clear_confirm": "确认清空",
-          "plugin.urmail_mcp.ui.hist_cleared": "调用历史已清空。",
+          "plugin.urmail_mcp.ui.hist_progress": "已删除 {done} 条，剩余 {left} 条。",
+          "plugin.urmail_mcp.ui.hist_partial": "清理未完成。再次清理可续处理原记录，不会追删新记录。",
+          "plugin.urmail_mcp.ui.hist_cleared": "所选调用历史已清除。",
           "plugin.urmail_mcp.ui.hist_all_statuses": "全部状态",
           "plugin.urmail_mcp.ui.hist_tool_placeholder": "按工具名筛选（如 mail.search_messages）",
           "plugin.urmail_mcp.ui.hist_filter_btn": "筛选",
@@ -2458,24 +2462,58 @@
         }
       }
 
-      function confirmClearHistory() {
+      let clearSnapshot = "";
+      let preparingClear = false;
+      function historyProgress(progress) {
+        return t("plugin.urmail_mcp.ui.hist_progress")
+          .replace("{done}", String(progress.deleted))
+          .replace("{left}", String(progress.remaining));
+      }
+      async function confirmClearHistory() {
+        if (preparingClear) return;
+        preparingClear = true;
+        let prepared;
+        try {
+          prepared = await apiRpc("POST", "/history/prepare" + (clearSnapshot ? "?snapshot=" + encodeURIComponent(clearSnapshot) : ""));
+          if (!prepared || !prepared.snapshot) throw new Error(t("plugin.urmail_mcp.ui.hist_partial"));
+        } catch (err) {
+          if (err && err.code === "SNAPSHOT_EXPIRED") clearSnapshot = "";
+          setStatusLine("hist-status", formatErrorMessage(err), "error");
+          return;
+        } finally {
+          preparingClear = false;
+        }
         openModal({
           title: t("plugin.urmail_mcp.ui.hist_clear_title"),
-          description: t("plugin.urmail_mcp.ui.hist_clear_desc"),
+          description: t("plugin.urmail_mcp.ui.hist_clear_desc") + " " + historyProgress(prepared),
           details: [],
           requireCheckbox: false,
           confirmLabel: t("plugin.urmail_mcp.ui.hist_clear_confirm"),
           confirmClass: "danger",
           onConfirm: async function () {
             try {
-              await apiRpc("DELETE", "/history");
+              clearSnapshot = prepared.snapshot;
+              const result = await apiRpc("DELETE", "/history?snapshot=" + encodeURIComponent(prepared.snapshot));
+              if (!result || result.remaining !== 0) throw new Error(t("plugin.urmail_mcp.ui.hist_partial"));
+              clearSnapshot = "";
               closeModal();
               state.historyOffset = 0;
-              setStatusLine("hist-status", t("plugin.urmail_mcp.ui.hist_cleared"), "ok");
               await loadHistory();
+              setStatusLine("hist-status", t("plugin.urmail_mcp.ui.hist_cleared"), "ok");
             } catch (err) {
               closeModal();
-              setStatusLine("hist-status", formatErrorMessage(err), "error");
+              await loadHistory();
+              if (err && err.code === "SNAPSHOT_EXPIRED") clearSnapshot = "";
+              let status = t("plugin.urmail_mcp.ui.hist_partial");
+              if (clearSnapshot) {
+                try {
+                  const progress = await apiRpc("POST", "/history/prepare?snapshot=" + encodeURIComponent(prepared.snapshot));
+                  status = historyProgress(progress) + " " + status;
+                } catch (probe) {
+                  if (probe && probe.code === "SNAPSHOT_EXPIRED") clearSnapshot = "";
+                }
+              }
+              setStatusLine("hist-status", status, "error");
             }
           }
         });

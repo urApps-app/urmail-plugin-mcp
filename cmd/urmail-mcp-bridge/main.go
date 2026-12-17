@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-var version = "1.1.1"
+var version = "1.2.0"
 
 func main() {
 	os.Exit(runCLI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))

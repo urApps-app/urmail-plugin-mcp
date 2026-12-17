@@ -3,6 +3,8 @@ package mcpapp
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 	"time"
 )
@@ -207,31 +209,93 @@ func (p *WASMPlugin) ListHistory(ctx context.Context, cc callContext, limit, off
 	return collected[offset:end], total, nil
 }
 
-// ClearHistory deletes all call_history entries owned by the mailbox.
-func (p *WASMPlugin) ClearHistory(ctx context.Context, cc callContext) (int, error) {
-	deleted := 0
-	for range 20 {
+// A snapshot contains only stable record IDs and optimistic versions.
+// It never includes an invocation payload and never spans mailboxes.
+type historySnapshot map[string]int
+
+func (p *WASMPlugin) historySnapshot(ctx context.Context, cc callContext) (historySnapshot, error) {
+	ids := historySnapshot{}
+	cursor := ""
+	for {
+		req := map[string]any{"collection": collectionCallHistory, "limit": 200}
+		if cursor != "" {
+			req["cursor"] = cursor
+		}
 		var res CollectionQueryResult
-		err := p.callHost(ctx, cc, CapCollections, "query", map[string]any{
-			"collection": collectionCallHistory,
-			"limit":      200,
-		}, &res)
-		if err != nil {
-			return deleted, err
+		if err := p.callHost(ctx, cc, CapCollections, "query", req, &res); err != nil {
+			return nil, err
 		}
-		if len(res.Records) == 0 {
-			break
-		}
+		before := len(ids)
 		for _, rec := range res.Records {
-			if p.deleteCollectionRecord(ctx, cc, collectionCallHistory, rec.ID, nil) == nil {
-				deleted++
+			if rec.ID == "" || rec.Version <= 0 || rec.OwnerMailboxID != cc.mailboxID {
+				return nil, errors.New("invalid history record")
 			}
+			ids[rec.ID] = rec.Version
 		}
-		if len(res.Records) < 200 {
-			break
+		if res.NextCursor == "" {
+			return ids, nil
+		}
+		if res.NextCursor == cursor || before == len(ids) || len(ids) > 10000 {
+			return nil, errors.New("history snapshot incomplete")
+		}
+		cursor = res.NextCursor
+	}
+}
+
+func (p *WASMPlugin) clearSnapshot(ctx context.Context, cc callContext, ids historySnapshot) (int, int, int, error) {
+	current, err := p.historySnapshot(ctx, cc)
+	if err != nil {
+		return 0, len(ids), 0, err
+	}
+	attempts, deleted := 0, 0
+	rejected := map[string]bool{}
+	for id, version := range ids {
+		actual, found := current[id]
+		if !found {
+			deleted++
+			continue
+		}
+		if actual != version {
+			rejected[id] = true
+			continue
+		}
+		if attempts >= 200 {
+			continue
+		}
+		attempts++
+		if err := p.deleteCollectionRecord(ctx, cc, collectionCallHistory, id, &version); err == nil {
+			deleted++
+		} else {
+			rejected[id] = true
 		}
 	}
-	return deleted, nil
+	remaining, err := p.historySnapshot(ctx, cc)
+	if err != nil {
+		return deleted, len(ids) - deleted, len(rejected), err
+	}
+	left, failed := 0, 0
+	for id := range ids {
+		if _, found := remaining[id]; found {
+			left++
+			if rejected[id] {
+				failed++
+			}
+		}
+	}
+	if left > 0 {
+		return len(ids) - left, left, failed, fmt.Errorf("history clear incomplete: %d remaining", left)
+	}
+	return len(ids), 0, 0, nil
+}
+
+// ClearHistory is the one-shot compatibility entry point.
+func (p *WASMPlugin) ClearHistory(ctx context.Context, cc callContext) (int, error) {
+	ids, err := p.historySnapshot(ctx, cc)
+	if err != nil {
+		return 0, err
+	}
+	n, _, _, err := p.clearSnapshot(ctx, cc, ids)
+	return n, err
 }
 
 // PruneHistory enforces history_max_per_mailbox by deleting the oldest entries beyond the cap.

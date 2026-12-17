@@ -97,7 +97,9 @@ func (p *WASMPlugin) HandleHTTP(ctx context.Context, req PluginHTTPRequest) (res
 		return p.rpcGetHistory(ctx, cc, query)
 
 	case method == http.MethodDelete && path == "/history":
-		return p.rpcDeleteHistory(ctx, cc)
+		return p.rpcDeleteHistory(ctx, cc, query.Get("snapshot"), false)
+	case method == http.MethodPost && path == "/history/prepare":
+		return p.rpcDeleteHistory(ctx, cc, query.Get("snapshot"), true)
 
 	case method == http.MethodGet && path == "/tester/catalog":
 		return p.rpcTesterCatalog(ctx, cc)
@@ -226,14 +228,57 @@ func (p *WASMPlugin) rpcGetHistory(ctx context.Context, cc callContext, query ur
 	})
 }
 
-func (p *WASMPlugin) rpcDeleteHistory(ctx context.Context, cc callContext) PluginHTTPResponse {
-	deleted, err := p.ClearHistory(ctx, cc)
-	if err != nil {
-		return rpcJSONError(http.StatusServiceUnavailable, "UNAVAILABLE", "failed to clear history")
+func (p *WASMPlugin) rpcDeleteHistory(ctx context.Context, cc callContext, token string, prepare bool) PluginHTTPResponse {
+	prefix := "mcp:clear:" + strconv.FormatInt(cc.mailboxID, 10) + ":"
+	var ids historySnapshot
+	resume := token != ""
+	if resume {
+		if decoded, err := base64.RawURLEncoding.DecodeString(token); err != nil || len(decoded) != 18 {
+			return rpcJSONError(409, "SNAPSHOT_EXPIRED", "snapshot expired")
+		}
 	}
-	return rpcJSONResponse(http.StatusOK, map[string]any{
-		"deleted": deleted,
-	})
+	if !resume {
+		var err error
+		ids, err = p.historySnapshot(ctx, cc)
+		if err != nil {
+			return rpcJSONError(503, "UNAVAILABLE", "history unavailable")
+		}
+		token = base64.RawURLEncoding.EncodeToString(p.plat.RandomBytes(18))
+		raw, err := json.Marshal(ids)
+		if err != nil || len(token) != 24 || p.plat.KVPut(ctx, prefix+token, raw, 3600) != nil {
+			return rpcJSONError(503, "UNAVAILABLE", "snapshot unavailable")
+		}
+	} else {
+		raw, ok, err := p.plat.KVGet(ctx, prefix+token)
+		if err != nil {
+			return rpcJSONError(503, "UNAVAILABLE", "snapshot unavailable")
+		}
+		if !ok || json.Unmarshal(raw, &ids) != nil || ids == nil {
+			return rpcJSONError(409, "SNAPSHOT_EXPIRED", "snapshot expired")
+		}
+	}
+	if prepare {
+		left := len(ids)
+		if resume {
+			current, err := p.historySnapshot(ctx, cc)
+			if err != nil {
+				return rpcJSONError(503, "UNAVAILABLE", "history unavailable")
+			}
+			for id := range ids {
+				if _, found := current[id]; !found {
+					left--
+				}
+			}
+		}
+		return rpcJSONResponse(200, map[string]any{"snapshot": token, "count": len(ids), "deleted": len(ids) - left, "remaining": left})
+	}
+	n, left, failed, err := p.clearSnapshot(ctx, cc, ids)
+	result := map[string]any{"snapshot": token, "deleted": n, "remaining": left, "failed": failed}
+	if err != nil {
+		result["error"] = map[string]any{"code": "HISTORY_PARTIAL", "message": "History clearance incomplete"}
+		return rpcJSONResponse(503, result)
+	}
+	return rpcJSONResponse(200, result)
 }
 
 func (p *WASMPlugin) rpcTesterCatalog(ctx context.Context, cc callContext) PluginHTTPResponse {
