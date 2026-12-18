@@ -1327,3 +1327,56 @@ func TestIframeRPCStateChangeCSRFAndOrigin(t *testing.T) {
 		t.Fatalf("POST /tester/invoke with CSRF token = %d %v", st, invoked)
 	}
 }
+
+func TestTaskCalendarDateAndDeadlineExclusivity(t *testing.T) {
+	plat := newMockPlatform()
+	app, err := NewWASMPlugin(plat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	principal := MCPPrincipal{MailboxID: 1, MailboxAddress: "alice@example.com", AuthType: "oauth", Scopes: allMemberScopes()}
+	for i, op := range []string{"tasks.create", "tasks.update"} {
+		args := map[string]any{"title": "Plan", "due_date": "2026-11-01", "due_timezone": "America/New_York"}
+		if i == 1 {
+			args["id"] = 7
+		}
+		invoke := func(n int) bool {
+			resp := callMCP(t, app, http.MethodPost, MCPHTTPHeaders{}, map[string]any{
+				"jsonrpc": "2.0", "id": 100 + i*10 + n, "method": "tools/call", "params": map[string]any{"name": op, "arguments": args},
+			}, principal)
+			_, failed := decodeToolResult(t, resp)
+			return !failed
+		}
+		if !invoke(0) {
+			t.Fatalf("%s rejected date", op)
+		}
+		got := plat.lastWSPayloads[op]
+		if got["due_at"] != nil || got["due_date"] != args["due_date"] || got["due_timezone"] != args["due_timezone"] {
+			t.Fatalf("%s changed date: %#v", op, got)
+		}
+		args["due_at"] = "2026-11-01T22:00:00Z"
+		if invoke(1) {
+			t.Fatal("mixed deadline accepted")
+		}
+		delete(args, "due_at")
+		delete(args, "due_timezone")
+		if invoke(2) {
+			t.Fatal("missing zone accepted")
+		}
+		delete(args, "due_date")
+		args["due_at"] = "2026-11-01T22:00:00Z"
+		if !invoke(3) || plat.lastWSPayloads[op]["due_at"] != args["due_at"] {
+			t.Fatal("legacy instant changed")
+		}
+		if i == 1 {
+			args["clear_due_at"] = true
+			if invoke(4) {
+				t.Fatal("combined clear and replacement accepted")
+			}
+			delete(args, "due_at")
+			if !invoke(5) || plat.lastWSPayloads[op]["clear_due_at"] != true {
+				t.Fatal("clear failed")
+			}
+		}
+	}
+}

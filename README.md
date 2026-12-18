@@ -1,6 +1,8 @@
 # urmail-mcp
 
-Official urMail Model Context Protocol (MCP) Server plugin (**1.2.0**) for [urMail](https://github.com/urApps-app/urmail).
+Official urMail Model Context Protocol (MCP) Server plugin (**1.3.0**) for [urMail](https://github.com/urApps-app/urmail).
+
+Version 1.3.0 adds calendar dates to `tasks.create` and `tasks.update`. Pass `due_date` and `due_timezone` together, for example `{"due_date":"2026-12-18","due_timezone":"Asia/Shanghai"}`. The core calculates the end of that local calendar day. For a specific instant, send only the RFC3339 field `due_at`. To remove either deadline on update, send `clear_due_at: true` without a date or timestamp. The bridge also reports version 1.3.0.
 
 Version 1.2.0 rotates retention scans across active mailboxes. Clearing history freezes mailbox-owned record IDs and versions before confirmation. Incomplete clears can resume for one hour without deleting newly created records.
 
@@ -16,9 +18,9 @@ Version 1.2.0 rotates retention scans across active mailboxes. Clearing history 
 
 ## Compatibility & Prerequisites
 
-- urMail core **`>=2.12.0 <3.0.0`** (tested up to `2.12.0`), Plugin Manifest v5, Host ABI `^3.1.0`, Core SDK `^3.0.0`, UI Contract `2`
+- urMail core **`>=2.13.0 <3.0.0`** (tested up to `2.13.0`), Plugin Manifest v5, Host ABI `^3.1.0`, Core SDK `^3.0.0`, UI Contract `2`
 - Go `1.24+`
-- `urmailctl` (from `urmail` `v2.12.0+`) and an Ed25519 signing key for packaging `.urplug`
+- `urmailctl` (from `urmail` `v2.13.0+`) and an Ed25519 signing key for packaging `.urplug`
 
 ## Build & Test
 

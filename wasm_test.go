@@ -282,8 +282,8 @@ func TestManifestValid(t *testing.T) {
 	if !semverRE.MatchString(m.Version) {
 		t.Fatalf("version = %q, want MAJOR.MINOR.PATCH", m.Version)
 	}
-	if m.Version != "1.2.0" {
-		t.Fatalf("version = %q, want 1.2.0", m.Version)
+	if m.Version != "1.3.0" {
+		t.Fatalf("version = %q, want 1.3.0", m.Version)
 	}
 	if m.Publisher != "urmail-official" {
 		t.Fatalf("publisher = %q, want urmail-official", m.Publisher)
@@ -301,8 +301,8 @@ func TestManifestValid(t *testing.T) {
 		m.Compatibility.HostABI != "^3.1.0" ||
 		m.Compatibility.HostAPI != "^1.0.0" ||
 		m.Compatibility.CoreSDK != "^3.0.0" ||
-		m.Compatibility.UrmailVersion != ">=2.12.0 <3.0.0" ||
-		m.Compatibility.TestedUpTo != "2.12.0" ||
+		m.Compatibility.UrmailVersion != ">=2.13.0 <3.0.0" ||
+		m.Compatibility.TestedUpTo != "2.13.0" ||
 		m.Compatibility.UIContract == nil || *m.Compatibility.UIContract != 2 {
 		t.Fatalf("unexpected compatibility config: %+v", m.Compatibility)
 	}

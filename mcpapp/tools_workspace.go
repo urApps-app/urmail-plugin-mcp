@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 )
 
 func workspaceToolSpecs() []ToolSpec {
@@ -328,7 +329,9 @@ func workspaceToolSpecs() []ToolSpec {
 					"description":{"type":"string"},
 					"status":{"type":"string"},
 					"priority":{"type":"string"},
-					"due_at":{"type":"string","description":"RFC3339 due timestamp"},
+					"due_at":{"type":"string","description":"Exact RFC3339 instant. Omit for a calendar date."},
+                    "due_date":{"type":"string","description":"YYYY-MM-DD calendar date. Requires due_timezone and excludes due_at."},
+                    "due_timezone":{"type":"string","description":"IANA time zone for due_date, such as Asia/Shanghai."},
 					"scope_type":{"type":"string"},
 					"scope_id":{"type":"integer","minimum":1}
 				},
@@ -351,8 +354,10 @@ func workspaceToolSpecs() []ToolSpec {
 					"description":{"type":"string"},
 					"status":{"type":"string"},
 					"priority":{"type":"string"},
-					"due_at":{"type":"string"},
-					"clear_due_at":{"type":"boolean"},
+					"due_at":{"type":"string","description":"Exact RFC3339 instant. Omit for a calendar date."},
+                    "due_date":{"type":"string","description":"YYYY-MM-DD calendar date. Requires due_timezone and excludes due_at."},
+                    "due_timezone":{"type":"string","description":"IANA time zone for due_date, such as Asia/Shanghai."},
+					"clear_due_at":{"type":"boolean","description":"Remove the deadline without supplying a replacement timestamp or date."},
 					"clear_assignee":{"type":"boolean"}
 				},
 				"additionalProperties":false
@@ -755,6 +760,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		return ToolOutcome{Payload: WrapUntrustedPayload(sanitizeWorkspaceRecord(out))}
 
 	case "tasks.create":
+		if !validTaskDeadline(args) {
+			return toolErr("INVALID_PARAMS", "Supply either due_at or a YYYY-MM-DD due_date with due_timezone. Clear a deadline separately.")
+		}
 		if stringArg(args, "title") == "" {
 			return toolErr("INVALID_PARAMS", "title is required")
 		}
@@ -765,6 +773,9 @@ func (p *WASMPlugin) execWorkspaceTool(ctx context.Context, cc callContext, cfg 
 		return ToolOutcome{Payload: out}
 
 	case "tasks.update":
+		if !validTaskDeadline(args) {
+			return toolErr("INVALID_PARAMS", "Supply either due_at or a YYYY-MM-DD due_date with due_timezone. Clear a deadline separately.")
+		}
 		if int64Arg(args, "id") <= 0 {
 			return toolErr("INVALID_PARAMS", "id must be a positive integer")
 		}
@@ -995,4 +1006,23 @@ func sanitizeWorkspaceItems(m map[string]any) map[string]any {
 		out[k] = sanitizeUntrustedValue(v, MaxUntrustedTextBytes)
 	}
 	return out
+}
+
+// Keep calendar dates intact. The core resolves and validates IANA zones
+// against its own tzdata, independent of the WASM runtime's locale.
+func validTaskDeadline(args map[string]any) bool {
+	_, instant := args["due_at"]
+	_, day := args["due_date"]
+	_, zone := args["due_timezone"]
+	clear, _ := args["clear_due_at"].(bool)
+	if clear && (instant || day || zone) || instant && (day || zone) || day != zone {
+		return false
+	}
+	if !day {
+		return true
+	}
+	date, _ := args["due_date"].(string)
+	name, _ := args["due_timezone"].(string)
+	parsed, err := time.Parse(time.DateOnly, date)
+	return err == nil && parsed.Year() > 0 && strings.TrimSpace(name) != "" && name != "Local" && len(name) <= 128
 }
