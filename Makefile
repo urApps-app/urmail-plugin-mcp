@@ -15,7 +15,7 @@ build-bridge:
 
 build-bridge-all:
 	@mkdir -p dist
-	@VERSION="$$(jq -r .version manifest.json)"; \
+	@set -e; VERSION="$$(jq -r .version manifest.json)"; \
 	cd cmd/urmail-mcp-bridge && \
 	for target in darwin/arm64 darwin/amd64 linux/arm64 linux/amd64 windows/amd64; do \
 		os="$${target%/*}"; \
