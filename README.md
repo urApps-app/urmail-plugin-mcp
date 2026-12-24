@@ -1,8 +1,8 @@
 # urmail-mcp
 
-Version 1.3.1 · Align the MCP app and bridge versions and verify both signed catalogs on release. Existing bridge configuration remains valid. No manual upgrade steps are required.
+Version 1.3.2 · Verify compatibility with urMail v2.16.0 native client host context and align app, bridge versions and signing toolchain. Existing bridge configuration remains valid. No manual upgrade steps are required.
 
-Official urMail Model Context Protocol (MCP) Server plugin (**1.3.1**) for [urMail](https://github.com/urApps-app/urmail).
+Official urMail Model Context Protocol (MCP) Server plugin (**1.3.2**) for [urMail](https://github.com/urApps-app/urmail).
 
 Version 1.3.0 adds calendar dates to `tasks.create` and `tasks.update`. Pass `due_date` and `due_timezone` together, for example `{"due_date":"2026-12-18","due_timezone":"Asia/Shanghai"}`. The core calculates the end of that local calendar day. For a specific instant, send only the RFC3339 field `due_at`. To remove either deadline on update, send `clear_due_at: true` without a date or timestamp. The bridge also reports version 1.3.0.
 
